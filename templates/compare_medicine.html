@@ -1,0 +1,537 @@
+{% extends "base.html" %}
+{% block title %}Compare Medicines – Chronexa{% endblock %}
+
+{% block content %}
+<style>
+:root {
+  --ca : #4f9cf9;   /* Drug A colour */
+  --cb : #a371f7;   /* Drug B colour */
+  --cg : #3fb950;
+  --cy : #d29922;
+  --cr : #f85149;
+  --bdr: rgba(48,54,61,.65);
+}
+
+/* ── Search bar ──────────────────────────────────── */
+.cmp-bar {
+  display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+  background:rgba(22,27,34,.9); border:1px solid var(--bdr);
+  border-radius:14px; padding:16px 20px; margin-bottom:26px;
+  backdrop-filter:blur(8px);
+}
+.drug-wrap    { flex:1; min-width:190px; position:relative; }
+.drug-lbl     { position:absolute; top:-10px; left:10px; background:#161b22; padding:0 5px;
+                font-size:.67rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+.drug-lbl.a   { color:var(--ca); }
+.drug-lbl.b   { color:var(--cb); }
+.drug-inp     { border-radius:9px; font-size:.9rem; font-weight:600; width:100%; }
+.drug-inp.a   { border-color:rgba(79,156,249,.45)!important; }
+.drug-inp.b   { border-color:rgba(163,113,247,.45)!important; }
+
+/* ── Autocomplete dropdown ───────────────────────── */
+.ac-dropdown {
+  position:absolute; top:calc(100% + 5px); left:0; right:0; z-index:200;
+  background:#1c2128; border:1px solid rgba(79,156,249,.3); border-radius:10px;
+  overflow:hidden; box-shadow:0 12px 36px rgba(0,0,0,.55);
+  max-height:260px; overflow-y:auto;
+}
+.ac-item {
+  padding:9px 14px; cursor:pointer; display:flex; justify-content:space-between;
+  align-items:center; gap:10px; transition:background .12s; border-bottom:1px solid rgba(48,54,61,.3);
+}
+.ac-item:last-child { border-bottom:none; }
+.ac-item:hover { background:rgba(79,156,249,.08); }
+.ac-name  { font-size:.83rem; font-weight:600; color:var(--text); }
+.ac-meta  { font-size:.71rem; color:var(--text2); white-space:nowrap; flex-shrink:0; }
+.ac-price { font-size:.78rem; font-weight:700; color:var(--cg); }
+
+.vs-ring {
+  width:38px; height:38px; border-radius:50%; flex-shrink:0;
+  background:rgba(22,27,34,.8); border:2px solid var(--bdr);
+  display:flex; align-items:center; justify-content:center;
+  font-size:.75rem; font-weight:800; color:var(--text2);
+}
+
+/* ── Drug header cards ───────────────────────────── */
+.dh-card {
+  background:var(--surface2); border-radius:14px; padding:20px 22px;
+  position:relative; overflow:hidden; transition:transform .18s;
+}
+.dh-card:hover { transform:translateY(-2px); }
+.dh-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+.dh-card.a { border:1px solid rgba(79,156,249,.3); }
+.dh-card.b { border:1px solid rgba(163,113,247,.3); }
+.dh-card.a::before { background:linear-gradient(90deg,#4f9cf9,#5bc4fa); }
+.dh-card.b::before { background:linear-gradient(90deg,#a371f7,#d671f7); }
+
+.score-ring {
+  width:68px; height:68px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.4rem; font-weight:800;
+}
+.score-ring.a { border:3px solid rgba(79,156,249,.4); color:var(--ca); }
+.score-ring.b { border:3px solid rgba(163,113,247,.4); color:var(--cb); }
+
+.ds-badge {
+  display:inline-flex; align-items:center; gap:4px; padding:2px 8px;
+  border-radius:20px; font-size:.67rem; font-weight:700;
+}
+.ds-found   { background:rgba(63,185,80,.1); color:#3fb950; border:1px solid rgba(63,185,80,.25); }
+.ds-missing { background:rgba(210,153,34,.1); color:#d29922; border:1px solid rgba(210,153,34,.25); }
+
+.comp-pill {
+  display:inline-block; padding:3px 10px; border-radius:20px;
+  font-size:.71rem; font-weight:600;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1);
+  color:var(--text2);
+}
+
+/* ── Price box ───────────────────────────────────── */
+.price-box {
+  display:inline-flex; align-items:center; gap:6px;
+  padding:6px 14px; border-radius:10px; font-weight:700;
+}
+.price-box.a { background:rgba(79,156,249,.1); border:1px solid rgba(79,156,249,.2); color:var(--ca); }
+.price-box.b { background:rgba(163,113,247,.1); border:1px solid rgba(163,113,247,.2); color:var(--cb); }
+.price-na    { color:var(--text2); font-size:.8rem; }
+
+/* ── Parameter rows ──────────────────────────────── */
+.param-grid {
+  display:grid; grid-template-columns:1fr 110px 1fr;
+  align-items:center; gap:12px;
+  padding:13px 0; border-bottom:1px solid rgba(48,54,61,.35);
+}
+.param-grid:last-child { border-bottom:none; }
+.pbar-wrap { height:8px; background:rgba(48,54,61,.5); border-radius:4px; overflow:hidden; }
+.pbar      { height:100%; border-radius:4px; transition:width 1.1s cubic-bezier(.22,.61,.36,1); }
+.pbar-a    { background:linear-gradient(90deg,#4f9cf9,#79bfff); float:right; }
+.pbar-b    { background:linear-gradient(90deg,#a371f7,#c8a0ff); }
+.plabel    { text-align:center; font-size:.73rem; font-weight:700; color:var(--text2); }
+.win-tick  { display:inline-flex; align-items:center; justify-content:center;
+             width:16px; height:16px; border-radius:50%;
+             background:var(--cg); font-size:.6rem; color:#fff; margin:0 3px; }
+
+/* ── Detail table ────────────────────────────────── */
+.dtbl      { width:100%; border-collapse:collapse; }
+.dtbl th   { font-size:.68rem; text-transform:uppercase; letter-spacing:.09em; color:var(--text2);
+             font-weight:700; padding:10px 12px; text-align:left; border-bottom:1px solid var(--bdr); }
+.dtbl td   { font-size:.81rem; padding:10px 12px; border-bottom:1px solid rgba(48,54,61,.25);
+             vertical-align:top; }
+.dtbl tr:last-child td { border-bottom:none; }
+.col-a     { color:var(--ca); }
+.col-b     { color:var(--cb); }
+
+/* ── Buy buttons ─────────────────────────────────── */
+.buy-row { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+.btn-buy {
+  display:inline-flex; align-items:center; gap:7px;
+  padding:10px 20px; border-radius:10px; font-weight:700; font-size:.86rem;
+  text-decoration:none; transition:all .18s; border:1px solid transparent;
+}
+.btn-buy:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.4); }
+.btn-buy-a { background:linear-gradient(135deg,#1a4a7a,#2d6da8); color:#fff; border-color:rgba(79,156,249,.4); }
+.btn-buy-b { background:linear-gradient(135deg,#3d1f7a,#6229a8); color:#fff; border-color:rgba(163,113,247,.4); }
+.btn-1mg  { background:linear-gradient(135deg,#7a1a1a,#a83030); color:#fff; border-color:rgba(249,79,79,.3); }
+
+/* ── Spinner ─────────────────────────────────────── */
+#loading-ov {
+  display:none; position:fixed; inset:0; background:rgba(1,4,9,.78);
+  backdrop-filter:blur(6px); z-index:900; align-items:center;
+  justify-content:center; flex-direction:column; gap:14px;
+}
+.spin {
+  width:46px; height:46px; border:4px solid rgba(79,156,249,.2);
+  border-top-color:#4f9cf9; border-radius:50%; animation:spin .8s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+</style>
+
+<!-- Loading overlay -->
+<div id="loading-ov">
+  <div class="spin"></div>
+  <div style="color:var(--text);font-weight:600">AI analysis in progress…</div>
+  <div style="color:var(--text2);font-size:.78rem">Dataset lookup + Groq AI · Llama 3.3 70B</div>
+</div>
+
+<!-- ── Header ── -->
+<div class="page-header">
+  <div style="display:flex;align-items:center;gap:10px">
+    <a href="{{ url_for('medications') }}" class="btn btn-ghost btn-sm">← Back</a>
+    <div>
+      <div class="page-title">⚖️ Medicine Comparison</div>
+      <div class="page-subtitle">Indian dataset prices &amp; composition · Groq AI clinical analysis</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Search bar with autocomplete ── -->
+<form id="cmp-form" method="GET" action="{{ url_for('compare_medicine') }}" onsubmit="showLoading(event)">
+  <div class="cmp-bar">
+
+    <!-- Drug A -->
+    <div class="drug-wrap" id="wrap-a">
+      <span class="drug-lbl a">💊 Drug A</span>
+      <input class="form-control drug-inp a" name="drug_a" id="inp-a"
+             value="{{ drug_a }}" placeholder="Search medicine…" required
+             autocomplete="off" oninput="doAC('a')">
+      <div class="ac-dropdown" id="ac-a" style="display:none"></div>
+    </div>
+
+    <div class="vs-ring">VS</div>
+
+    <!-- Drug B -->
+    <div class="drug-wrap" id="wrap-b">
+      <span class="drug-lbl b">💊 Drug B</span>
+      <input class="form-control drug-inp b" name="drug_b" id="inp-b"
+             value="{{ drug_b }}" placeholder="Search medicine…" required
+             autocomplete="off" oninput="doAC('b')">
+      <div class="ac-dropdown" id="ac-b" style="display:none"></div>
+    </div>
+
+    <button type="submit" class="btn btn-primary" style="flex-shrink:0;padding:10px 22px">
+      ⚖️ Compare
+    </button>
+  </div>
+</form>
+
+
+{% if result %}
+{% set da = result.drug_a %}
+{% set db_d = result.drug_b %}
+{% set cmp = result.comparison %}
+
+<!-- ══ Drug header cards ══ -->
+<div class="grid grid-2" style="gap:16px;margin-bottom:22px">
+
+  <!-- Drug A -->
+  <div class="dh-card a">
+    <div style="display:flex;gap:14px;align-items:flex-start">
+      <div class="score-ring a" id="ring-a">{{ da.score }}</div>
+      <div style="flex:1">
+        <div style="font-size:1rem;font-weight:800;color:var(--ca)">{{ da.name }}</div>
+        <div style="font-size:.78rem;color:var(--text2);margin-top:2px">{{ da.drug_class }}</div>
+        <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+          <span class="ds-badge {% if da.dataset_found %}ds-found{% else %}ds-missing{% endif %}">
+            {% if da.dataset_found %}✓ In Dataset{% else %}⚠ AI Only{% endif %}
+          </span>
+          {% if da.med_type %}<span class="comp-pill">{{ da.med_type }}</span>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Price + pack from dataset -->
+    <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      {% if da.price_inr %}
+      <div class="price-box a">₹{{ da.price_inr }}<span style="font-size:.72rem;font-weight:400;margin-left:3px">/ pack</span></div>
+      {% else %}
+      <span class="price-na">Price not in dataset</span>
+      {% endif %}
+      {% if da.pack_size %}<span class="comp-pill" style="font-size:.72rem">📦 {{ da.pack_size }}</span>{% endif %}
+    </div>
+
+    <!-- Composition -->
+    {% if da.composition1 %}
+    <div style="margin-top:10px;padding:9px 12px;background:rgba(79,156,249,.05);border:1px solid rgba(79,156,249,.12);border-radius:8px">
+      <div style="font-size:.67rem;color:var(--ca);font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Composition</div>
+      <div style="font-size:.8rem;color:var(--text)">{{ da.composition1 }}</div>
+      {% if da.composition2 %}<div style="font-size:.78rem;color:var(--text2);margin-top:2px">{{ da.composition2 }}</div>{% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Manufacturer -->
+    {% if da.manufacturer %}
+    <div style="margin-top:8px;font-size:.74rem;color:var(--text2)">🏭 {{ da.manufacturer }}</div>
+    {% endif %}
+
+    <!-- Mechanism -->
+    {% if da.mechanism %}
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(79,156,249,.12)">
+      <div style="font-size:.67rem;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px">How it works</div>
+      <div style="font-size:.8rem;color:var(--text);line-height:1.5">{{ da.mechanism }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Drug B -->
+  <div class="dh-card b">
+    <div style="display:flex;gap:14px;align-items:flex-start">
+      <div class="score-ring b" id="ring-b">{{ db_d.score }}</div>
+      <div style="flex:1">
+        <div style="font-size:1rem;font-weight:800;color:var(--cb)">{{ db_d.name }}</div>
+        <div style="font-size:.78rem;color:var(--text2);margin-top:2px">{{ db_d.drug_class }}</div>
+        <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+          <span class="ds-badge {% if db_d.dataset_found %}ds-found{% else %}ds-missing{% endif %}">
+            {% if db_d.dataset_found %}✓ In Dataset{% else %}⚠ AI Only{% endif %}
+          </span>
+          {% if db_d.med_type %}<span class="comp-pill">{{ db_d.med_type }}</span>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      {% if db_d.price_inr %}
+      <div class="price-box b">₹{{ db_d.price_inr }}<span style="font-size:.72rem;font-weight:400;margin-left:3px">/ pack</span></div>
+      {% else %}
+      <span class="price-na">Price not in dataset</span>
+      {% endif %}
+      {% if db_d.pack_size %}<span class="comp-pill" style="font-size:.72rem">📦 {{ db_d.pack_size }}</span>{% endif %}
+    </div>
+
+    {% if db_d.composition1 %}
+    <div style="margin-top:10px;padding:9px 12px;background:rgba(163,113,247,.05);border:1px solid rgba(163,113,247,.12);border-radius:8px">
+      <div style="font-size:.67rem;color:var(--cb);font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Composition</div>
+      <div style="font-size:.8rem;color:var(--text)">{{ db_d.composition1 }}</div>
+      {% if db_d.composition2 %}<div style="font-size:.78rem;color:var(--text2);margin-top:2px">{{ db_d.composition2 }}</div>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if db_d.manufacturer %}
+    <div style="margin-top:8px;font-size:.74rem;color:var(--text2)">🏭 {{ db_d.manufacturer }}</div>
+    {% endif %}
+
+    {% if db_d.mechanism %}
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(163,113,247,.12)">
+      <div style="font-size:.67rem;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px">How it works</div>
+      <div style="font-size:.8rem;color:var(--text);line-height:1.5">{{ db_d.mechanism }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+
+<!-- ══ Parameters ══ -->
+<div class="card" style="margin-bottom:22px">
+  <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+    <span>📊 Parameter Comparison</span>
+    <div style="display:flex;gap:12px;font-size:.73rem">
+      <span style="color:var(--ca);display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:var(--ca);display:inline-block"></span>{{ da.name | truncate(20) }}</span>
+      <span style="color:var(--cb);display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:var(--cb);display:inline-block"></span>{{ db_d.name | truncate(20) }}</span>
+    </div>
+  </div>
+
+  {% for param in cmp.parameters %}
+  <div class="param-grid">
+    <!-- A side (right-to-left bar) -->
+    <div>
+      <div style="display:flex;justify-content:flex-end;align-items:center;margin-bottom:5px;gap:4px">
+        {% if param.a > param.b %}<span class="win-tick">✓</span>{% endif %}
+        <span style="font-size:.8rem;font-weight:700;color:var(--ca)">{{ param.a }}<small style="font-size:.62rem;font-weight:400;margin-left:1px">/100</small></span>
+      </div>
+      <div class="pbar-wrap" style="direction:rtl"><div class="pbar pbar-a" style="width:0%" data-target="{{ param.a }}"></div></div>
+    </div>
+    <!-- Label -->
+    <div class="plabel">{{ param.label }}</div>
+    <!-- B side -->
+    <div>
+      <div style="display:flex;justify-content:flex-start;align-items:center;margin-bottom:5px;gap:4px">
+        <span style="font-size:.8rem;font-weight:700;color:var(--cb)">{{ param.b }}<small style="font-size:.62rem;font-weight:400;margin-left:1px">/100</small></span>
+        {% if param.b > param.a %}<span class="win-tick">✓</span>{% endif %}
+      </div>
+      <div class="pbar-wrap"><div class="pbar pbar-b" style="width:0%" data-target="{{ param.b }}"></div></div>
+    </div>
+  </div>
+  {% endfor %}
+
+  <!-- Summary + winners -->
+  <div style="margin-top:18px;padding:14px 16px;background:rgba(255,255,255,.03);border-radius:10px;border:1px solid var(--bdr)">
+    <div style="font-size:.67rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text2);font-weight:700;margin-bottom:6px">AI Summary</div>
+    <div style="font-size:.84rem;color:var(--text);line-height:1.6">{{ cmp.summary }}</div>
+  </div>
+
+  <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+    {% for label, winner in [('Efficacy', cmp.efficacy_winner), ('Safety', cmp.safety_winner), ('Cost', cmp.cost_winner)] %}
+    <div style="flex:1;min-width:90px;background:rgba(255,255,255,.04);border:1px solid var(--bdr);border-radius:10px;padding:10px;text-align:center">
+      <div style="font-size:.66rem;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">{{ label }}</div>
+      <div style="font-size:.82rem;font-weight:700;color:{% if 'A' in winner %}var(--ca){% elif 'B' in winner %}var(--cb){% else %}var(--cg){% endif %}">
+        {% if winner == 'Drug A' %}{{ da.name | truncate(18) }}
+        {% elif winner == 'Drug B' %}{{ db_d.name | truncate(18) }}
+        {% else %}Equal{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ══ Detailed table ══ -->
+<div class="card" style="margin-bottom:22px;overflow-x:auto">
+  <div class="card-title">🔬 Clinical Details  <span style="font-size:.72rem;color:var(--text2);font-weight:400">(AI-generated · Groq Llama 3.3 70B)</span></div>
+  <table class="dtbl">
+    <thead>
+      <tr>
+        <th style="width:150px">Parameter</th>
+        <th class="col-a">{{ da.name | truncate(26) }}</th>
+        <th class="col-b">{{ db_d.name | truncate(26) }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td style="color:var(--text2);font-weight:600">Uses</td>
+        <td>{% for u in da.uses %}<span class="comp-pill" style="display:inline-block;margin:2px">{{ u }}</span>{% endfor %}</td>
+        <td>{% for u in db_d.uses %}<span class="comp-pill" style="display:inline-block;margin:2px">{{ u }}</span>{% endfor %}</td>
+      </tr>
+      <tr>
+        <td style="color:var(--text2);font-weight:600">Onset / Half-life</td>
+        <td style="font-size:.8rem">{{ da.onset or '—' }}<br><span style="color:var(--text2)">{{ da.half_life or '' }}</span></td>
+        <td style="font-size:.8rem">{{ db_d.onset or '—' }}<br><span style="color:var(--text2)">{{ db_d.half_life or '' }}</span></td>
+      </tr>
+      <tr>
+        <td style="color:var(--text2);font-weight:600">Common Side Effects</td>
+        <td>{% for s in da.common_side_effects %}<span class="comp-pill" style="display:inline-block;margin:2px;color:var(--cy)">{{ s }}</span>{% endfor %}</td>
+        <td>{% for s in db_d.common_side_effects %}<span class="comp-pill" style="display:inline-block;margin:2px;color:var(--cy)">{{ s }}</span>{% endfor %}</td>
+      </tr>
+      <tr>
+        <td style="color:var(--text2);font-weight:600">⚠️ Warnings</td>
+        <td style="font-size:.79rem;color:var(--cy)">{% for w in da.serious_warnings %}<div>• {{ w }}</div>{% endfor %}</td>
+        <td style="font-size:.79rem;color:var(--cy)">{% for w in db_d.serious_warnings %}<div>• {{ w }}</div>{% endfor %}</td>
+      </tr>
+      <tr>
+        <td style="color:var(--text2);font-weight:600">Interactions</td>
+        <td style="font-size:.79rem;color:var(--cr)">{% for i in da.interactions[:3] %}<div>• {{ i }}</div>{% endfor %}</td>
+        <td style="font-size:.79rem;color:var(--cr)">{% for i in db_d.interactions[:3] %}<div>• {{ i }}</div>{% endfor %}</td>
+      </tr>
+      <tr>
+        <td style="color:var(--text2);font-weight:600">Contraindications</td>
+        <td style="font-size:.79rem">{% for c in da.contraindications %}<div>• {{ c }}</div>{% endfor %}</td>
+        <td style="font-size:.79rem">{% for c in db_d.contraindications %}<div>• {{ c }}</div>{% endfor %}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ══ Buy Now ══ -->
+<div style="background:linear-gradient(135deg,#0d1a0d,#0d1117);border:1px solid rgba(63,185,80,.25);border-radius:14px;padding:20px 22px;margin-bottom:20px">
+  <div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;color:var(--cg);font-weight:700;margin-bottom:4px">🛒 Buy Online</div>
+  <div style="font-size:.86rem;color:var(--text);font-weight:600;margin-bottom:3px">Find on trusted Indian pharmacy platforms</div>
+  <div style="font-size:.74rem;color:var(--text2);margin-bottom:16px">Opens Google search — compare prices on 1mg, Netmeds, PharmEasy, Apollo Pharmacy.</div>
+  <div class="buy-row">
+    <a href="https://www.google.com/search?q={{ drug_a | urlencode }}+buy+1mg+netmeds+pharmeasy+india" target="_blank" rel="noopener" class="btn-buy btn-buy-a">
+      🛒 Buy {{ da.name | truncate(22) }}{% if da.price_inr %} · ₹{{ da.price_inr }}{% endif %}
+    </a>
+    <a href="https://www.google.com/search?q={{ drug_b | urlencode }}+buy+1mg+netmeds+pharmeasy+india" target="_blank" rel="noopener" class="btn-buy btn-buy-b">
+      🛒 Buy {{ db_d.name | truncate(22) }}{% if db_d.price_inr %} · ₹{{ db_d.price_inr }}{% endif %}
+    </a>
+  </div>
+</div>
+
+{% else %}
+<!-- ── Empty state ── -->
+<div class="card" style="text-align:center;padding:56px 32px">
+  <div style="font-size:3rem;margin-bottom:12px">⚖️</div>
+  <div style="font-size:1.05rem;font-weight:700;color:var(--text);margin-bottom:8px">Search & compare any two medicines</div>
+  <div style="font-size:.84rem;color:var(--text2);max-width:440px;margin:0 auto;line-height:1.65">
+    Type in the search boxes above — medicines from the <strong style="color:var(--text)">Indian dataset</strong> will show with real prices &amp; compositions.<br>
+    AI fills in clinical details automatically.
+  </div>
+  <div style="margin-top:24px;display:flex;gap:9px;justify-content:center;flex-wrap:wrap">
+    <button onclick="quickFill('Metformin 500mg Tablet','Glipizide 5mg Tablet')" class="btn btn-ghost btn-sm">Metformin vs Glipizide</button>
+    <button onclick="quickFill('Atorvastatin 10mg Tablet','Rosuvastatin 10mg Tablet')" class="btn btn-ghost btn-sm">Atorvastatin vs Rosuvastatin</button>
+    <button onclick="quickFill('Amlodipine 5mg Tablet','Telmisartan 40mg Tablet')" class="btn btn-ghost btn-sm">Amlodipine vs Telmisartan</button>
+    <button onclick="quickFill('Amoxicillin 500mg','Azithromycin 500mg')" class="btn btn-ghost btn-sm">Amoxicillin vs Azithromycin</button>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Disclaimer ── -->
+<div style="margin-top:6px;background:rgba(210,153,34,.06);border:1px solid rgba(210,153,34,.22);border-radius:10px;padding:12px 16px;font-size:.75rem;color:#d29922;line-height:1.55">
+  ⚠️ <strong>Medical Disclaimer:</strong> Prices are from the A-Z India Medicines Dataset and may not reflect current market rates. Clinical information is AI-generated for educational purposes only — it is NOT medical advice. Always consult your doctor or pharmacist before changing any medication.
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ── Loading ── */
+function showLoading(e) {
+  const a = document.getElementById('inp-a').value.trim();
+  const b = document.getElementById('inp-b').value.trim();
+  if (a && b) document.getElementById('loading-ov').style.display = 'flex';
+}
+
+/* ── Quick fill examples ── */
+function quickFill(a, b) {
+  document.getElementById('inp-a').value = a;
+  document.getElementById('inp-b').value = b;
+  document.getElementById('cmp-form').requestSubmit();
+  document.getElementById('loading-ov').style.display = 'flex';
+}
+
+/* ── Autocomplete ── */
+let _acTimer = {};
+
+function doAC(side) {
+  clearTimeout(_acTimer[side]);
+  _acTimer[side] = setTimeout(() => fetchAC(side), 260);
+}
+
+async function fetchAC(side) {
+  const inp = document.getElementById('inp-' + side);
+  const drop = document.getElementById('ac-' + side);
+  const q = inp.value.trim();
+  if (q.length < 2) { drop.style.display = 'none'; return; }
+
+  try {
+    const res  = await fetch(`/api/medicine-search?q=${encodeURIComponent(q)}`);
+    const data = await res.json();
+    if (!data.length) { drop.style.display = 'none'; return; }
+
+    drop.innerHTML = data.map(m => `
+      <div class="ac-item" onclick="selectMed('${side}','${m.name.replace(/'/g,"\\'")}')">
+        <div>
+          <div class="ac-name">${m.name}</div>
+          <div class="ac-meta">${m.manufacturer || ''} ${m.pack_size ? '· ' + m.pack_size : ''}</div>
+        </div>
+        ${m.price_inr ? `<div class="ac-price">₹${m.price_inr}</div>` : ''}
+      </div>`).join('');
+    drop.style.display = 'block';
+  } catch(e) {
+    drop.style.display = 'none';
+  }
+}
+
+function selectMed(side, name) {
+  document.getElementById('inp-' + side).value = name;
+  document.getElementById('ac-' + side).style.display = 'none';
+}
+
+/* Close dropdowns on outside click */
+document.addEventListener('click', e => {
+  ['a','b'].forEach(side => {
+    if (!document.getElementById('wrap-' + side)?.contains(e.target)) {
+      document.getElementById('ac-' + side).style.display = 'none';
+    }
+  });
+});
+
+/* ── Animate score rings + bars after load ── */
+{% if result %}
+(function() {
+  const sA = {{ result.drug_a.score }};
+  const sB = {{ result.drug_b.score }};
+  const rA = document.getElementById('ring-a');
+  const rB = document.getElementById('ring-b');
+
+  function setRing(el, score, hex) {
+    const deg = (score / 100) * 360;
+    el.style.background = `conic-gradient(${hex} ${deg}deg, rgba(${hex === '#4f9cf9' ? '79,156,249' : '163,113,247'},.12) ${deg}deg)`;
+  }
+
+  let f = 0;
+  (function tick() {
+    f++;
+    const p = Math.min(f / 70, 1);
+    const e = 1 - Math.pow(1 - p, 3);
+    setRing(rA, sA * e, '#4f9cf9');
+    setRing(rB, sB * e, '#a371f7');
+    if (p < 1) requestAnimationFrame(tick);
+  })();
+
+  /* Animate bars */
+  setTimeout(() => {
+    document.querySelectorAll('.pbar[data-target]').forEach(bar => {
+      bar.style.width = bar.dataset.target + '%';
+    });
+  }, 200);
+})();
+{% endif %}
+</script>
+{% endblock %}

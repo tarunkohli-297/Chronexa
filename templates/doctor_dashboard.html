@@ -1,0 +1,581 @@
+{% extends "base.html" %}
+{% block title %}Doctor Dashboard – Chronexa{% endblock %}
+
+{% block content %}
+<style>
+  .profile-tabs { display:flex; gap:4px; margin-bottom:24px; background:rgba(48,54,61,.35); border-radius:12px; padding:4px; width:fit-content; }
+  .tab-btn { padding:8px 20px; border-radius:9px; border:none; background:transparent; color:var(--text2); font-size:.85rem; font-weight:600; cursor:pointer; transition:all .2s; }
+  .tab-btn.active { background:var(--surface2); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.25); }
+  .tab-btn:hover:not(.active) { color:var(--text); }
+  .tab-panel { display:none; }
+  .tab-panel.active { display:block; }
+
+  .section-label { font-size:.7rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin-bottom:14px; margin-top:22px; padding-bottom:6px; border-bottom:1px solid rgba(79,156,249,.15); }
+  .section-label:first-child { margin-top:0; }
+
+  .verified-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:20px; font-size:.78rem; font-weight:700; }
+  .verified-yes { background:rgba(52,211,153,.12); color:#34d399; border:1px solid rgba(52,211,153,.3); }
+  .verified-no  { background:rgba(251,191,36,.1);  color:#fbbf24; border:1px solid rgba(251,191,36,.3); }
+
+  .info-row { display:flex; justify-content:space-between; align-items:center; padding:11px 0; border-bottom:1px solid rgba(48,54,61,.5); }
+  .info-row:last-child { border-bottom:none; }
+  .info-label { color:var(--text2); font-size:.85rem; }
+  .info-value  { font-weight:600; font-size:.85rem; }
+
+  .option-pills { display:flex; gap:8px; flex-wrap:wrap; }
+  .pill { padding:6px 14px; border-radius:20px; border:1px solid rgba(255,255,255,.12); background:transparent; color:var(--text2); font-size:.8rem; cursor:pointer; transition:all .18s; }
+  .pill:hover { border-color:var(--accent); color:var(--text); }
+  .pill.selected { background:rgba(79,156,249,.18); border-color:var(--accent); color:var(--text); font-weight:600; }
+
+  .tag-container { display:flex; flex-wrap:wrap; gap:6px; padding:8px; background:rgba(48,54,61,.5); border:1px solid rgba(255,255,255,.07); border-radius:8px; min-height:44px; cursor:text; }
+  .tag { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; background:rgba(79,156,249,.15); border:1px solid rgba(79,156,249,.3); border-radius:20px; font-size:.78rem; color:var(--text); }
+  .tag .remove { cursor:pointer; color:var(--text2); font-size:.9rem; }
+  .tag .remove:hover { color:#f87171; }
+  .tag-input-inner { flex:1; min-width:120px; background:transparent; border:none; outline:none; font-size:.84rem; color:var(--text); padding:3px 4px; }
+
+  .avatar { width:30px; height:30px; border-radius:50%; background:var(--accent); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.82rem; color:#fff; flex-shrink:0; }
+  .save-bar { display:flex; justify-content:flex-end; gap:10px; padding-top:16px; }
+
+  .rx-issued-card { background:linear-gradient(135deg,#0d1a2e,#0d1117); border:1px solid rgba(79,156,249,.2); border-radius:12px; padding:14px 16px; margin-bottom:10px; position:relative; overflow:hidden; transition:transform .15s; }
+  .rx-issued-card:hover { transform:translateY(-1px); }
+  .rx-issued-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,#4f9cf9,#a371f7); }
+  .rx-issued-card.inactive { opacity:.55; }
+  .rx-issued-card.inactive::before { background:rgba(48,54,61,.6); }
+  .rx-pill-sm { display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:20px;font-size:.68rem;font-weight:700; }
+  .rx-active-sm   { background:rgba(63,185,80,.12); color:#3fb950; border:1px solid rgba(63,185,80,.3); }
+  .rx-inactive-sm { background:rgba(48,54,61,.4); color:var(--text2); border:1px solid rgba(48,54,61,.6); }
+</style>
+
+<div class="page-header">
+  <div style="display:flex;align-items:center;gap:14px">
+    <div>
+      <div class="page-title">🩺 Doctor Dashboard</div>
+      <div class="page-subtitle">
+        {% if dp and dp.specialization %}{{ dp.specialization }} · {% endif %}
+        Patient overview, reports &amp; profile
+      </div>
+    </div>
+    {% if dp %}
+    <div>
+      {% if dp.is_verified %}
+        <span class="verified-badge verified-yes">✓ Verified</span>
+      {% else %}
+        <span class="verified-badge verified-no">⏳ Pending Verification</span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── Pending verification notice ── -->
+{% if dp and not dp.is_verified %}
+<div style="background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.2);border-radius:12px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;gap:12px">
+  <span style="font-size:1.2rem">⏳</span>
+  <div>
+    <div style="font-weight:700;font-size:.88rem;color:#fbbf24">Your account is pending verification</div>
+    <div style="font-size:.78rem;color:#8b949e;margin-top:2px">Patients can only see and choose <strong style="color:#e6edf3">verified</strong> doctors. An admin will verify your profile shortly. Complete your profile below to speed up verification.</div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Stats row ── -->
+<div class="grid grid-4" style="margin-bottom:20px">
+  <div class="stat-card">
+    <div class="stat-label">My Patients</div>
+    <div class="stat-value">{{ assigned_patients|length }}</div>
+    <div class="stat-sub">Chose you</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">All Patients</div>
+    <div class="stat-value">{{ patients|length }}</div>
+    <div class="stat-sub">In system</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Prescriptions Issued</div>
+    <div class="stat-value" style="color:#4f9cf9">{{ issued_prescriptions|length }}</div>
+    <div class="stat-sub">By you</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Recent Reports</div>
+    <div class="stat-value">{{ recent_reports|length }}</div>
+    <div class="stat-sub">From your patients</div>
+  </div>
+</div>
+
+<!-- ══ AI TOOLS ══ -->
+<div class="grid grid-2" style="margin-bottom:20px;gap:16px">
+
+  <div class="card" style="background:linear-gradient(135deg,#0d1f1a 0%,#0d1117 100%);border:1px solid rgba(63,185,80,.2);position:relative;overflow:hidden">
+    <div style="position:absolute;top:-24px;right:-24px;width:100px;height:100px;background:radial-gradient(circle,rgba(63,185,80,.1),transparent 70%);pointer-events:none"></div>
+    <div style="display:flex;align-items:flex-start;gap:13px">
+      <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#1a3d2b,#276945);display:flex;align-items:center;justify-content:center;font-size:1.3rem;border:1px solid rgba(63,185,80,.3);flex-shrink:0">📊</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:.93rem;color:#e6edf3;margin-bottom:3px">HealthLens Analytics</div>
+        <div style="font-size:.76rem;color:#8b949e;line-height:1.5;margin-bottom:10px">Analyze any patient's health — trend charts, body systems, radar scores, full biomarker history.</div>
+        {% if assigned_patients %}
+        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+          <select id="hl-patient-select" class="form-control" style="font-size:.78rem;padding:5px 10px;width:auto;min-width:130px;background:#1c2128;color:#e6edf3;border:1px solid rgba(63,185,80,.2)">
+            {% for p in assigned_patients %}<option value="{{ p.id }}">{{ p.username }}</option>{% endfor %}
+          </select>
+          <button onclick="openHLForPatient()" class="btn" style="background:linear-gradient(135deg,#276945,#2f855a);color:#fff;border:none;font-size:.78rem;padding:6px 13px;border-radius:8px;font-weight:600;cursor:pointer">📈 Open HealthLens</button>
+        </div>
+        {% else %}
+        <a href="{{ url_for('doctor_healthlens') }}" class="btn" style="background:linear-gradient(135deg,#276945,#2f855a);color:#fff;border:none;font-size:.78rem;padding:6px 13px;border-radius:8px;font-weight:600;text-decoration:none;display:inline-flex">📈 Open HealthLens</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="background:linear-gradient(135deg,#0d1f35 0%,#0d1117 100%);border:1px solid rgba(79,156,249,.22);position:relative;overflow:hidden">
+    <div style="position:absolute;top:-24px;right:-24px;width:100px;height:100px;background:radial-gradient(circle,rgba(79,156,249,.12),transparent 70%);pointer-events:none"></div>
+    <div style="display:flex;align-items:flex-start;gap:13px">
+      <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#1a4a7a,#2d6da8);display:flex;align-items:center;justify-content:center;font-size:1.3rem;border:1px solid rgba(79,156,249,.35);flex-shrink:0">🤖</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:.93rem;color:#e6edf3;margin-bottom:3px">MediBot — Patient Chat</div>
+        <div style="font-size:.76rem;color:#8b949e;line-height:1.5;margin-bottom:10px">Open MediBot with a patient's full lab context loaded.</div>
+        {% if assigned_patients %}
+        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+          <select id="mb-patient-select" class="form-control" style="font-size:.78rem;padding:5px 10px;width:auto;min-width:130px;background:#1c2128;color:#e6edf3;border:1px solid rgba(79,156,249,.2)">
+            {% for p in assigned_patients %}<option value="{{ p.id }}">{{ p.username }}</option>{% endfor %}
+          </select>
+          <button onclick="openMBForPatient()" class="btn btn-primary" style="font-size:.78rem;padding:6px 13px">💬 Open MediBot</button>
+        </div>
+        {% else %}
+        <div style="font-size:.75rem;color:#8b949e;font-style:italic;padding:6px 0">
+          {% if dp and not dp.is_verified %}
+            Get verified first — then patients can choose you.
+          {% else %}
+            No patients have chosen you yet. Make sure your profile is complete.
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Tab navigation ── -->
+<div class="profile-tabs">
+  <button class="tab-btn active" data-tab="patients">👥 Patients</button>
+  <button class="tab-btn" data-tab="prescriptions">💊 Prescriptions
+    {% if issued_prescriptions | selectattr('is_active') | list | length > 0 %}
+    <span style="margin-left:4px;background:#4f9cf9;color:#fff;border-radius:20px;padding:1px 7px;font-size:.67rem">{{ issued_prescriptions | selectattr('is_active') | list | length }}</span>
+    {% endif %}
+  </button>
+  <button class="tab-btn" data-tab="reports">📋 Reports</button>
+  <button class="tab-btn" data-tab="profile">👤 My Profile</button>
+</div>
+
+
+<!-- ══ TAB 1 — Patients ══ -->
+<div class="tab-panel active" id="tab-patients">
+  <div class="grid grid-2" style="align-items:start">
+
+    <!-- My Assigned Patients -->
+    <div class="card">
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+        <span>My Patients</span>
+        <span style="font-size:.72rem;color:#8b949e;font-weight:400">Patients who chose you</span>
+      </div>
+      {% if assigned_patients %}
+      <table>
+        <thead><tr><th>Patient</th><th>Email</th><th>Joined</th><th></th></tr></thead>
+        <tbody>
+          {% for p in assigned_patients %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="avatar">{{ p.username[0].upper() }}</div>
+                <div style="font-weight:600;font-size:.875rem">{{ p.username }}</div>
+              </div>
+            </td>
+            <td style="color:var(--text2);font-size:.8rem">{{ p.email }}</td>
+            <td style="color:var(--text2);font-size:.78rem">{{ p.created_at.strftime('%d %b %Y') }}</td>
+            <td>
+              <div style="display:flex;gap:5px;flex-wrap:wrap">
+                <a href="{{ url_for('doctor_patient_view', patient_id=p.id) }}" class="btn btn-ghost btn-sm">View</a>
+                <a href="{{ url_for('doctor_prescribe', patient_id=p.id) }}" class="btn btn-sm" style="background:rgba(79,156,249,.15);border:1px solid rgba(79,156,249,.3);color:#4f9cf9;font-weight:700;font-size:.75rem">💊</a>
+                <a href="{{ url_for('doctor_medibot', patient_id=p.id) }}" class="btn btn-ghost btn-sm" title="MediBot">🤖</a>
+                <a href="{{ url_for('doctor_healthlens') }}?patient_id={{ p.id }}" class="btn btn-ghost btn-sm" title="HealthLens">📊</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div style="text-align:center;padding:32px;color:var(--text2)">
+        <div style="font-size:2.2rem;margin-bottom:10px">🫂</div>
+        <div style="font-size:.9rem;font-weight:600;color:var(--text);margin-bottom:6px">No patients yet</div>
+        {% if dp and not dp.is_verified %}
+        <div style="font-size:.8rem;line-height:1.5">Your profile needs to be <strong style="color:#fbbf24">verified by an admin</strong> before patients can find and choose you.<br>Complete your profile in the <strong>My Profile</strong> tab.</div>
+        {% else %}
+        <div style="font-size:.8rem;line-height:1.5">Patients can browse and choose you from <strong style="color:#4f9cf9">their dashboard</strong>.<br>Make sure your profile is complete and up to date.</div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- All Patients (read-only reference) -->
+    <div class="card">
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+        <span>All Patients</span>
+        <span style="font-size:.72rem;color:#8b949e;font-weight:400">Platform-wide</span>
+      </div>
+      {% if patients %}
+      <div style="max-height:420px;overflow-y:auto">
+        <table>
+          <thead><tr><th>Patient</th><th>Email</th><th>Joined</th><th></th></tr></thead>
+          <tbody>
+            {% for p in patients %}
+            <tr>
+              <td>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <div class="avatar">{{ p.username[0].upper() }}</div>
+                  <div>
+                    <span style="font-weight:600;font-size:.875rem">{{ p.username }}</span>
+                    {% if p in assigned_patients %}
+                    <span style="display:block;font-size:.65rem;color:#3fb950;font-weight:700">● Your patient</span>
+                    {% endif %}
+                  </div>
+                </div>
+              </td>
+              <td style="color:var(--text2);font-size:.8rem">{{ p.email }}</td>
+              <td style="color:var(--text2);font-size:.78rem">{{ p.created_at.strftime('%d %b %Y') }}</td>
+              <td>
+                <div style="display:flex;gap:5px">
+                  <a href="{{ url_for('doctor_patient_view', patient_id=p.id) }}" class="btn btn-ghost btn-sm">View</a>
+                  {% if p in assigned_patients %}
+                  <a href="{{ url_for('doctor_prescribe', patient_id=p.id) }}" class="btn btn-sm" style="background:rgba(79,156,249,.12);border:1px solid rgba(79,156,249,.25);color:#4f9cf9;font-size:.73rem;font-weight:700">💊</a>
+                  {% endif %}
+                  <a href="{{ url_for('doctor_healthlens') }}?patient_id={{ p.id }}" class="btn btn-ghost btn-sm" title="HealthLens">📊</a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:24px;color:var(--text2)">No patients registered yet.</div>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ══ TAB 2 — Prescriptions ══ -->
+<div class="tab-panel" id="tab-prescriptions">
+
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+    <div>
+      <div style="font-size:.95rem;font-weight:700;color:var(--text)">Prescriptions You've Issued</div>
+      <div style="font-size:.78rem;color:var(--text2);margin-top:2px">All medicines prescribed by you to your patients</div>
+    </div>
+    {% if assigned_patients %}
+    <div style="display:flex;gap:8px;align-items:center">
+      <select id="rx-patient-filter" class="form-control" style="font-size:.8rem;padding:5px 10px;width:auto">
+        <option value="">All Patients</option>
+        {% for p in assigned_patients %}<option value="{{ p.id }}">{{ p.username }}</option>{% endfor %}
+      </select>
+      <button onclick="filterRx()" class="btn btn-ghost btn-sm">Filter</button>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if issued_prescriptions %}
+  <!-- Quick prescribe bar -->
+  <div style="background:linear-gradient(135deg,#0d1f35,#0d1117);border:1px solid rgba(79,156,249,.2);border-radius:12px;padding:16px 18px;margin-bottom:18px">
+    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:#4f9cf9;font-weight:700;margin-bottom:8px">⚡ Quick Prescribe</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="qp-patient" class="form-control" style="font-size:.82rem;width:auto;min-width:150px">
+        {% for p in assigned_patients %}<option value="{{ p.id }}">{{ p.username }}</option>{% endfor %}
+      </select>
+      <button onclick="goToPrescribe()" class="btn btn-primary" style="font-size:.82rem">💊 Open Prescribe Page</button>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px" id="rx-grid">
+    {% for rx in issued_prescriptions %}
+    <div class="rx-issued-card {% if not rx.is_active %}inactive{% endif %}" data-patient="{{ rx.patient_id }}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+        <div>
+          <div style="font-size:.95rem;font-weight:700;color:var(--text)">{{ rx.medicine_name }}</div>
+          <div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap">
+            <span class="rx-pill-sm {% if rx.is_active %}rx-active-sm{% else %}rx-inactive-sm{% endif %}">{% if rx.is_active %}● Active{% else %}◌ Stopped{% endif %}</span>
+            <span style="background:rgba(163,113,247,.1);border:1px solid rgba(163,113,247,.25);color:#a371f7;padding:2px 8px;border-radius:20px;font-size:.68rem;font-weight:600">👤 {{ rx.patient.username }}</span>
+          </div>
+        </div>
+        <div style="font-size:.7rem;color:var(--text2);text-align:right;flex-shrink:0">{{ rx.prescribed_at.strftime('%d %b %Y') }}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;font-size:.78rem">
+        {% if rx.dosage %}<div style="background:rgba(255,255,255,.04);border-radius:7px;padding:6px 8px"><div style="color:var(--text2);font-size:.66rem;text-transform:uppercase;letter-spacing:.07em">Dosage</div><div style="font-weight:600;margin-top:1px">{{ rx.dosage }}</div></div>{% endif %}
+        {% if rx.frequency %}<div style="background:rgba(255,255,255,.04);border-radius:7px;padding:6px 8px"><div style="color:var(--text2);font-size:.66rem;text-transform:uppercase;letter-spacing:.07em">Frequency</div><div style="font-weight:600;margin-top:1px">{{ rx.frequency }}</div></div>{% endif %}
+        {% if rx.duration %}<div style="background:rgba(255,255,255,.04);border-radius:7px;padding:6px 8px"><div style="color:var(--text2);font-size:.66rem;text-transform:uppercase;letter-spacing:.07em">Duration</div><div style="font-weight:600;margin-top:1px">{{ rx.duration }}</div></div>{% endif %}
+        {% if rx.reason %}<div style="background:rgba(255,255,255,.04);border-radius:7px;padding:6px 8px"><div style="color:var(--text2);font-size:.66rem;text-transform:uppercase;letter-spacing:.07em">Reason</div><div style="font-weight:600;margin-top:1px">{{ rx.reason }}</div></div>{% endif %}
+      </div>
+      {% if rx.instructions %}<div style="background:rgba(79,156,249,.05);border:1px solid rgba(79,156,249,.12);border-radius:7px;padding:8px 10px;margin-bottom:10px;font-size:.78rem;color:var(--text);line-height:1.45">📋 {{ rx.instructions }}</div>{% endif %}
+      <div style="display:flex;gap:7px;flex-wrap:wrap;padding-top:9px;border-top:1px solid rgba(48,54,61,.45)">
+        <a href="{{ url_for('compare_medicine') }}?drug_a={{ rx.medicine_name | urlencode }}" class="btn btn-sm" style="background:rgba(163,113,247,.12);border:1px solid rgba(163,113,247,.3);color:#a371f7;font-size:.73rem;font-weight:700">⚖️ Compare</a>
+        <a href="{{ url_for('doctor_patient_view', patient_id=rx.patient_id) }}" class="btn btn-ghost btn-sm" style="font-size:.73rem">👤 Patient</a>
+        <a href="{{ url_for('doctor_prescribe', patient_id=rx.patient_id) }}" class="btn btn-ghost btn-sm" style="font-size:.73rem">💊 Prescribe More</a>
+        {% if rx.report_id %}<a href="{{ url_for('view_report', report_id=rx.report_id) }}" class="btn btn-ghost btn-sm" style="font-size:.73rem">📋 Report</a>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="card">
+    <div style="text-align:center;padding:40px 24px;color:var(--text2)">
+      <div style="font-size:2.5rem;margin-bottom:10px">💊</div>
+      <div style="font-size:.95rem;font-weight:600;color:var(--text);margin-bottom:6px">No prescriptions issued yet</div>
+      <div style="font-size:.82rem;margin-bottom:18px">Select a patient from the Patients tab and click <strong>💊</strong> to prescribe.</div>
+      {% if assigned_patients %}
+      <a href="{{ url_for('doctor_prescribe', patient_id=assigned_patients[0].id) }}" class="btn btn-primary">💊 Prescribe to {{ assigned_patients[0].username }}</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+
+<!-- ══ TAB 3 — Reports ══ -->
+<div class="tab-panel" id="tab-reports">
+  <div class="card">
+    <div class="card-title">Recent Reports — My Patients</div>
+    {% if recent_reports %}
+    <table>
+      <thead><tr><th>Patient</th><th>Type</th><th>Date</th><th>Status</th><th>Risk</th><th></th></tr></thead>
+      <tbody>
+        {% for r in recent_reports %}
+        <tr>
+          <td style="font-size:.85rem;font-weight:600">{{ r.user.username }}</td>
+          <td style="font-size:.82rem">{{ r.report_type }}</td>
+          <td style="color:var(--text2);font-size:.8rem">{{ r.uploaded_at.strftime('%d %b %Y') }}</td>
+          <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
+          <td>
+            {% if r.analysis %}
+              {% set rl = r.analysis.risk_level|lower %}
+              <span class="badge badge-{% if rl=='high' %}failed{% elif rl=='moderate' %}processing{% else %}done{% endif %}">{{ r.analysis.risk_level }}</span>
+            {% else %}<span style="color:var(--text2);font-size:.78rem">—</span>{% endif %}
+          </td>
+          <td>
+            <div style="display:flex;gap:5px">
+              <a href="{{ url_for('view_report', report_id=r.id) }}" class="btn btn-ghost btn-sm">View</a>
+              {% if r.status == 'done' %}<a href="{{ url_for('doctor_prescribe', patient_id=r.user_id) }}" class="btn btn-sm" style="background:rgba(79,156,249,.12);border:1px solid rgba(79,156,249,.25);color:#4f9cf9;font-size:.73rem;font-weight:700">💊 Rx</a>{% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div style="text-align:center;padding:32px;color:var(--text2)"><div style="font-size:2rem;margin-bottom:8px">📭</div>No reports from your patients yet.</div>
+    {% endif %}
+  </div>
+</div>
+
+
+<!-- ══ TAB 4 — My Profile ══ -->
+<div class="tab-panel" id="tab-profile">
+  <div class="grid grid-2" style="align-items:start">
+
+    <form method="POST" action="{{ url_for('doctor_profile_update') }}">
+      <div class="card">
+        <div class="section-label">Personal Details</div>
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input class="form-control" name="full_name" value="{{ dp.full_name if dp else '' }}" placeholder="Dr. Full Name">
+        </div>
+        <div class="grid grid-2" style="gap:12px">
+          <div class="form-group">
+            <label class="form-label">Gender</label>
+            <select class="form-control" name="gender">
+              <option value="">Select</option>
+              <option value="male"   {% if dp and dp.gender=='male'   %}selected{% endif %}>Male</option>
+              <option value="female" {% if dp and dp.gender=='female' %}selected{% endif %}>Female</option>
+              <option value="other"  {% if dp and dp.gender=='other'  %}selected{% endif %}>Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone</label>
+            <input class="form-control" name="phone" value="{{ dp.phone if dp else '' }}" placeholder="+91 XXXXXXXXXX">
+          </div>
+        </div>
+
+        <div class="section-label">Professional Details</div>
+        <div class="form-group">
+          <label class="form-label">Specialization</label>
+          <input class="form-control" name="specialization" value="{{ dp.specialization if dp else '' }}" placeholder="e.g. General Medicine, Cardiology">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sub-specialization</label>
+          <input class="form-control" name="sub_specialization" value="{{ dp.sub_specialization if dp else '' }}" placeholder="Optional">
+        </div>
+        <div class="grid grid-2" style="gap:12px">
+          <div class="form-group">
+            <label class="form-label">Medical License No.</label>
+            <input class="form-control" name="medical_license_no" value="{{ dp.medical_license_no if dp else '' }}" placeholder="MCI / State Council No.">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Years of Experience</label>
+            <input class="form-control" type="number" name="years_of_experience" min="0" max="70" value="{{ dp.years_of_experience if dp else '' }}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Qualifications</label>
+          <div class="tag-container" id="tc-qualifications">
+            {% if dp %}{% for q in dp.get_qualifications() %}<span class="tag">{{ q }}<span class="remove" data-field="qualifications">×</span></span>{% endfor %}{% endif %}
+            <input class="tag-input-inner" placeholder="Type & press Enter…" data-field="qualifications">
+          </div>
+          <input type="hidden" name="qualifications" id="h-qualifications" value="{{ dp.qualifications if dp else '[]' }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Hospital / Clinic</label>
+          <input class="form-control" name="hospital_affiliation" value="{{ dp.hospital_affiliation if dp else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Consultation Fee (₹)</label>
+          <input class="form-control" type="number" step="50" name="consultation_fee" value="{{ dp.consultation_fee if dp else '' }}">
+        </div>
+
+        <div class="section-label">Availability</div>
+        <div class="form-group">
+          <label class="form-label">Available Days</label>
+          <div class="option-pills" id="pills-available_days">
+            {% set days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}
+            {% set sel_days = dp.get_available_days() if dp else [] %}
+            {% for day in days %}
+            <button type="button" class="pill day-pill {% if day in sel_days %}selected{% endif %}" data-val="{{ day }}">{{ day }}</button>
+            {% endfor %}
+          </div>
+          <input type="hidden" name="available_days" id="h-available_days" value="{{ dp.available_days if dp else '[]' }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Professional Bio <span style="color:#8b949e;font-size:.75rem">(Visible to patients when choosing a doctor)</span></label>
+          <textarea class="form-control" name="bio" rows="3" placeholder="Short bio visible to patients…">{{ dp.bio if dp else '' }}</textarea>
+        </div>
+        <div class="save-bar">
+          <button type="submit" class="btn btn-primary">💾 Save Profile</button>
+        </div>
+      </div>
+    </form>
+
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-label">Account</div>
+        <div>
+          <div class="info-row"><span class="info-label">Username</span><span class="info-value">{{ user.username }}</span></div>
+          <div class="info-row"><span class="info-label">Email</span><span class="info-value">{{ user.email }}</span></div>
+          <div class="info-row"><span class="info-label">Role</span><span class="badge badge-processing" style="font-size:.8rem">Doctor</span></div>
+          <div class="info-row"><span class="info-label">Member since</span><span class="info-value">{{ user.created_at.strftime('%d %b %Y') }}</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-label">Verification Status</div>
+        {% if dp and dp.is_verified %}
+        <div style="display:flex;align-items:center;gap:10px;padding:12px;background:rgba(52,211,153,.07);border-radius:10px;border:1px solid rgba(52,211,153,.2)">
+          <span style="font-size:1.4rem">✅</span>
+          <div>
+            <div style="font-weight:700;font-size:.9rem;color:#34d399">Verified Doctor</div>
+            {% if dp.verified_at %}<div style="font-size:.78rem;color:var(--text2)">Verified on {{ dp.verified_at.strftime('%d %b %Y') }}</div>{% endif %}
+            <div style="font-size:.75rem;color:#8b949e;margin-top:3px">Patients can find and choose you on the platform.</div>
+          </div>
+        </div>
+        {% else %}
+        <div style="display:flex;align-items:center;gap:10px;padding:12px;background:rgba(251,191,36,.06);border-radius:10px;border:1px solid rgba(251,191,36,.2)">
+          <span style="font-size:1.4rem">⏳</span>
+          <div>
+            <div style="font-weight:700;font-size:.9rem;color:#fbbf24">Pending Verification</div>
+            <div style="font-size:.78rem;color:var(--text2)">An admin will verify your credentials shortly.</div>
+            <div style="font-size:.75rem;color:#8b949e;margin-top:3px">You will appear on patients' "Choose Doctor" page only after verification.</div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+
+
+<script>
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+const hash = window.location.hash.replace('#','');
+if (['patients','prescriptions','reports','profile'].includes(hash)) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelector(`[data-tab="${hash}"]`)?.classList.add('active');
+  document.getElementById('tab-' + hash)?.classList.add('active');
+}
+
+function openHLForPatient() {
+  const pid = document.getElementById('hl-patient-select')?.value;
+  if (pid) window.location.href = `/doctor/healthlens?patient_id=${pid}`;
+}
+function openMBForPatient() {
+  const pid = document.getElementById('mb-patient-select')?.value;
+  if (pid) window.location.href = `/doctor/medibot/${pid}`;
+}
+function goToPrescribe() {
+  const pid = document.getElementById('qp-patient')?.value;
+  if (pid) window.location.href = `/doctor/prescribe/${pid}`;
+}
+
+function filterRx() {
+  const pid = document.getElementById('rx-patient-filter')?.value;
+  document.querySelectorAll('.rx-issued-card').forEach(card => {
+    card.style.display = (!pid || card.dataset.patient === pid) ? '' : 'none';
+  });
+}
+
+function syncHidden(field) {
+  const tags = [...document.querySelectorAll(`#tc-${field} .tag`)].map(t => t.firstChild.textContent.trim());
+  document.getElementById(`h-${field}`).value = JSON.stringify(tags);
+}
+function addTag(field, text) {
+  if (!text.trim()) return;
+  const container = document.getElementById(`tc-${field}`);
+  const tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.innerHTML = `${text.trim()}<span class="remove" data-field="${field}">×</span>`;
+  tag.querySelector('.remove').addEventListener('click', e => { e.target.closest('.tag').remove(); syncHidden(field); });
+  const inp = container.querySelector('.tag-input-inner');
+  container.insertBefore(tag, inp);
+  inp.value = ''; syncHidden(field);
+}
+document.querySelectorAll('.tag-input-inner').forEach(inp => {
+  const field = inp.dataset.field;
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(field, inp.value.replace(',','')); }
+    if (e.key === 'Backspace' && !inp.value) {
+      const tags = document.querySelectorAll(`#tc-${field} .tag`);
+      if (tags.length) { tags[tags.length-1].remove(); syncHidden(field); }
+    }
+  });
+  inp.closest('.tag-container').addEventListener('click', () => inp.focus());
+});
+document.querySelectorAll('.tag .remove').forEach(btn => {
+  btn.addEventListener('click', () => { const f = btn.dataset.field; btn.closest('.tag').remove(); syncHidden(f); });
+});
+
+function syncDays() {
+  const sel = [...document.querySelectorAll('.day-pill.selected')].map(b => b.dataset.val);
+  document.getElementById('h-available_days').value = JSON.stringify(sel);
+}
+document.querySelectorAll('.day-pill').forEach(btn => {
+  btn.addEventListener('click', () => { btn.classList.toggle('selected'); syncDays(); });
+});
+</script>
+{% endblock %}

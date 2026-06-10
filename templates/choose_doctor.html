@@ -1,0 +1,550 @@
+{% extends "base.html" %}
+{% block title %}Choose Your Doctor – Chronexa{% endblock %}
+
+{% block content %}
+<style>
+/* ── Page-level resets & variables ── */
+.cd-hero {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #050d1a 0%, #0a1628 50%, #060e1c 100%);
+  border: 1px solid rgba(79,156,249,.12);
+  border-radius: 18px;
+  padding: 32px 36px;
+  margin-bottom: 28px;
+}
+.cd-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 50% at 80% 50%, rgba(79,156,249,.08), transparent),
+    radial-gradient(ellipse 40% 60% at 10% 80%, rgba(163,113,247,.06), transparent);
+  pointer-events: none;
+}
+.cd-hero-title {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #e6edf3;
+  letter-spacing: -.02em;
+  margin-bottom: 6px;
+  position: relative;
+}
+.cd-hero-sub {
+  font-size: .84rem;
+  color: #8b949e;
+  line-height: 1.6;
+  position: relative;
+  max-width: 560px;
+}
+.cd-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(79,156,249,.1);
+  border: 1px solid rgba(79,156,249,.25);
+  color: #4f9cf9;
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  position: relative;
+}
+
+/* ── Current doctor banner ── */
+.current-doc-banner {
+  background: linear-gradient(135deg, #0d2b1a, #0a1e26);
+  border: 1px solid rgba(63,185,80,.25);
+  border-radius: 14px;
+  padding: 18px 22px;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.current-doc-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #276945, #1a4a35);
+  border: 2px solid rgba(63,185,80,.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #3fb950;
+  flex-shrink: 0;
+}
+.current-doc-info { flex: 1; min-width: 0; }
+.current-doc-name { font-weight: 700; font-size: .95rem; color: #e6edf3; }
+.current-doc-meta { font-size: .78rem; color: #8b949e; margin-top: 3px; }
+
+/* ── Filter bar ── */
+.filter-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 22px;
+}
+.filter-bar input {
+  flex: 1;
+  min-width: 200px;
+}
+.spec-pill {
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid rgba(255,255,255,.1);
+  background: transparent;
+  color: var(--text2);
+  font-size: .78rem;
+  cursor: pointer;
+  transition: all .18s;
+  white-space: nowrap;
+}
+.spec-pill:hover, .spec-pill.active {
+  border-color: #4f9cf9;
+  background: rgba(79,156,249,.12);
+  color: #4f9cf9;
+  font-weight: 600;
+}
+
+/* ── Doctor cards grid ── */
+.doctors-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.doc-card {
+  background: linear-gradient(160deg, #0d1520 0%, #0a1117 100%);
+  border: 1px solid rgba(48,54,61,.7);
+  border-radius: 16px;
+  padding: 20px;
+  transition: transform .2s, border-color .2s, box-shadow .2s;
+  position: relative;
+  overflow: hidden;
+}
+.doc-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(79,156,249,.35);
+  box-shadow: 0 8px 32px rgba(0,0,0,.4), 0 0 0 1px rgba(79,156,249,.1);
+}
+.doc-card.assigned {
+  border-color: rgba(63,185,80,.4);
+  background: linear-gradient(160deg, #0d1f18 0%, #0a1117 100%);
+}
+.doc-card.assigned::after {
+  content: '✓ Your Doctor';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(63,185,80,.15);
+  border: 1px solid rgba(63,185,80,.35);
+  color: #3fb950;
+  border-radius: 20px;
+  padding: 2px 10px;
+  font-size: .67rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.doc-card.pending {
+  border-color: rgba(251,191,36,.3);
+}
+.doc-card.pending::after {
+  content: '⏳ Pending';
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(251,191,36,.1);
+  border: 1px solid rgba(251,191,36,.3);
+  color: #fbbf24;
+  border-radius: 20px;
+  padding: 2px 10px;
+  font-size: .67rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.doc-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.doc-avatar-lg {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1a3d6b, #2d5fa0);
+  border: 1px solid rgba(79,156,249,.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #4f9cf9;
+  flex-shrink: 0;
+}
+.doc-name {
+  font-weight: 700;
+  font-size: .95rem;
+  color: #e6edf3;
+  margin-bottom: 3px;
+  padding-right: 70px; /* space for badge */
+}
+.doc-spec {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(163,113,247,.1);
+  border: 1px solid rgba(163,113,247,.25);
+  color: #a371f7;
+  border-radius: 20px;
+  padding: 2px 9px;
+  font-size: .7rem;
+  font-weight: 700;
+}
+.doc-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #34d399;
+  font-size: .7rem;
+  font-weight: 700;
+  margin-left: 6px;
+}
+.doc-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.doc-stat-box {
+  background: rgba(255,255,255,.04);
+  border-radius: 9px;
+  padding: 8px 10px;
+  text-align: center;
+}
+.doc-stat-val { font-size: .95rem; font-weight: 700; color: #e6edf3; }
+.doc-stat-lbl { font-size: .62rem; color: #8b949e; text-transform: uppercase; letter-spacing: .07em; margin-top: 1px; }
+
+.doc-bio {
+  font-size: .78rem;
+  color: #8b949e;
+  line-height: 1.5;
+  margin-bottom: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.doc-days {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.day-chip {
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: .65rem;
+  font-weight: 700;
+  background: rgba(79,156,249,.08);
+  border: 1px solid rgba(79,156,249,.18);
+  color: #4f9cf9;
+}
+
+.doc-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── Choose / Change form ── */
+.choose-form { display: inline; }
+.btn-choose {
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #1a4a7a, #2d6da8);
+  color: #fff;
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .18s;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.btn-choose:hover {
+  background: linear-gradient(135deg, #2563a8, #3b82d0);
+  transform: translateY(-1px);
+}
+.btn-choose.green {
+  background: linear-gradient(135deg, #1a5c36, #276945);
+}
+.btn-choose.green:hover {
+  background: linear-gradient(135deg, #238546, #2f9a59);
+}
+.btn-choose.danger {
+  background: linear-gradient(135deg, #5c1a1a, #8b2020);
+}
+.btn-choose.danger:hover {
+  background: linear-gradient(135deg, #7a2020, #a52e2e);
+}
+
+/* ── Empty state ── */
+.empty-state {
+  text-align: center;
+  padding: 60px 24px;
+  color: var(--text2);
+}
+.empty-state-icon { font-size: 3rem; margin-bottom: 14px; }
+
+/* ── Toast ── */
+.toast-wrap {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast {
+  background: #1c2128;
+  border: 1px solid rgba(79,156,249,.3);
+  color: #e6edf3;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: .84rem;
+  font-weight: 600;
+  animation: slideIn .3s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@keyframes slideIn { from { opacity:0; transform:translateX(40px); } to { opacity:1; transform:none; } }
+</style>
+
+<!-- Hero -->
+<div class="cd-hero">
+  <div class="cd-hero-badge">🩺 Doctor Selection</div>
+  <div class="cd-hero-title">Choose Your Doctor</div>
+  <div class="cd-hero-sub">
+    Browse verified doctors on Chronexa and select one as your primary physician.
+    Your doctor will be able to view your reports, analyze your health, and prescribe medications.
+  </div>
+</div>
+
+<!-- Current Assignment Banner -->
+{% if assigned_doctor %}
+<div class="current-doc-banner">
+  <div class="current-doc-avatar">{{ assigned_doctor.username[0].upper() }}</div>
+  <div class="current-doc-info">
+    <div class="current-doc-name">
+      Dr. {{ assigned_doctor_profile.full_name if assigned_doctor_profile and assigned_doctor_profile.full_name else assigned_doctor.username }}
+      <span style="background:rgba(63,185,80,.12);border:1px solid rgba(63,185,80,.3);color:#3fb950;border-radius:20px;padding:2px 9px;font-size:.67rem;font-weight:700;margin-left:8px">✓ Active</span>
+    </div>
+    <div class="current-doc-meta">
+      {% if assigned_doctor_profile and assigned_doctor_profile.specialization %}{{ assigned_doctor_profile.specialization }} · {% endif %}
+      Currently your assigned doctor
+      {% if assigned_doctor_profile and assigned_doctor_profile.hospital_affiliation %} · {{ assigned_doctor_profile.hospital_affiliation }}{% endif %}
+    </div>
+  </div>
+  <form method="POST" class="choose-form" onsubmit="return confirm('Remove current assignment?')">
+    <input type="hidden" name="action" value="remove">
+    <button type="submit" class="btn-choose danger" style="font-size:.76rem">✕ Remove</button>
+  </form>
+</div>
+{% elif pending_doctor %}
+<div class="current-doc-banner" style="border-color:rgba(251,191,36,.3);background:linear-gradient(135deg,#1c1a09,#0a1117)">
+  <div class="current-doc-avatar" style="background:linear-gradient(135deg,#4a3b00,#6b5500);color:#fbbf24;border-color:rgba(251,191,36,.4)">⏳</div>
+  <div class="current-doc-info">
+    <div class="current-doc-name" style="color:#fbbf24">Request Pending</div>
+    <div class="current-doc-meta">
+      You've requested Dr. {{ pending_doctor_profile.full_name if pending_doctor_profile and pending_doctor_profile.full_name else pending_doctor.username }}.
+      Waiting for admin or doctor to accept.
+    </div>
+  </div>
+  <form method="POST" class="choose-form">
+    <input type="hidden" name="action" value="cancel">
+    <button type="submit" class="btn-choose danger" style="font-size:.76rem">Cancel Request</button>
+  </form>
+</div>
+{% else %}
+<div style="background:rgba(79,156,249,.06);border:1px solid rgba(79,156,249,.15);border-radius:12px;padding:14px 18px;margin-bottom:22px;font-size:.83rem;color:#8b949e;display:flex;align-items:center;gap:10px">
+  <span style="font-size:1.1rem">ℹ️</span>
+  <span>You haven't selected a doctor yet. Choose one below and your request will be sent instantly.</span>
+</div>
+{% endif %}
+
+<!-- Filter bar -->
+<div class="filter-bar">
+  <input class="form-control" id="doc-search" placeholder="🔍  Search by name or hospital…" oninput="filterCards()" style="max-width:320px">
+  <button class="spec-pill active" data-spec="">All Specializations</button>
+  {% for spec in specializations %}
+  <button class="spec-pill" data-spec="{{ spec }}">{{ spec }}</button>
+  {% endfor %}
+</div>
+
+<!-- Stats bar -->
+<div style="display:flex;gap:18px;margin-bottom:20px;flex-wrap:wrap">
+  <div style="font-size:.8rem;color:#8b949e">
+    <span style="color:#e6edf3;font-weight:700">{{ doctors|length }}</span> verified doctors available
+  </div>
+  <div style="font-size:.8rem;color:#8b949e">
+    <span style="color:#4f9cf9;font-weight:700">{{ specializations|length }}</span> specializations
+  </div>
+</div>
+
+<!-- Doctor cards -->
+{% if doctors %}
+<div class="doctors-grid" id="doc-grid">
+  {% for doc in doctors %}
+  {% set dp = doc_profiles[doc.id] %}
+  {% set is_assigned = assigned_doctor and assigned_doctor.id == doc.id %}
+  {% set is_pending  = pending_doctor  and pending_doctor.id  == doc.id %}
+
+  <div class="doc-card {% if is_assigned %}assigned{% elif is_pending %}pending{% endif %}"
+       data-name="{{ (dp.full_name or doc.username)|lower }}"
+       data-spec="{{ (dp.specialization or '')|lower }}"
+       data-hospital="{{ (dp.hospital_affiliation or '')|lower }}">
+
+    <div class="doc-card-top">
+      <div class="doc-avatar-lg">{{ (dp.full_name or doc.username)[0].upper() }}</div>
+      <div style="flex:1;min-width:0">
+        <div class="doc-name">Dr. {{ dp.full_name if dp and dp.full_name else doc.username }}</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px">
+          {% if dp and dp.specialization %}
+          <span class="doc-spec">{{ dp.specialization }}</span>
+          {% endif %}
+          <span class="doc-verified">✓ Verified</span>
+        </div>
+        {% if dp and dp.hospital_affiliation %}
+        <div style="font-size:.72rem;color:#8b949e;margin-top:5px">🏥 {{ dp.hospital_affiliation }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="doc-stats">
+      <div class="doc-stat-box">
+        <div class="doc-stat-val">{{ dp.years_of_experience if dp and dp.years_of_experience else '—' }}</div>
+        <div class="doc-stat-lbl">Yrs Exp.</div>
+      </div>
+      <div class="doc-stat-box">
+        <div class="doc-stat-val" style="font-size:.82rem">
+          {% if dp and dp.consultation_fee %}₹{{ dp.consultation_fee | int }}{% else %}—{% endif %}
+        </div>
+        <div class="doc-stat-lbl">Consult Fee</div>
+      </div>
+    </div>
+
+    {% if dp and dp.bio %}
+    <div class="doc-bio">{{ dp.bio }}</div>
+    {% endif %}
+
+    {% if dp %}
+    {% set days = dp.get_available_days() %}
+    {% if days %}
+    <div class="doc-days">
+      {% for d in days %}<span class="day-chip">{{ d }}</span>{% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {% if dp and dp.get_qualifications() %}
+    <div style="font-size:.73rem;color:#8b949e;margin-bottom:12px">
+      🎓 {{ dp.get_qualifications()|join(', ') }}
+    </div>
+    {% endif %}
+
+    <!-- Actions -->
+    <div class="doc-card-actions">
+      {% if is_assigned %}
+        <span style="font-size:.8rem;color:#3fb950;font-weight:700;padding:6px 4px">✓ Your current doctor</span>
+      {% elif is_pending %}
+        <span style="font-size:.8rem;color:#fbbf24;font-weight:700;padding:6px 4px">⏳ Request sent</span>
+        <form method="POST" class="choose-form">
+          <input type="hidden" name="action" value="cancel">
+          <button type="submit" class="btn-choose danger" style="font-size:.75rem;padding:6px 12px">Cancel</button>
+        </form>
+      {% elif assigned_doctor %}
+        <!-- Already has a doctor: show "Switch" -->
+        <form method="POST" class="choose-form" onsubmit="return confirm('Switch to this doctor?')">
+          <input type="hidden" name="action" value="choose">
+          <input type="hidden" name="doctor_id" value="{{ doc.id }}">
+          <button type="submit" class="btn-choose" style="font-size:.78rem;padding:7px 14px">🔄 Switch to this Doctor</button>
+        </form>
+      {% else %}
+        <form method="POST" class="choose-form">
+          <input type="hidden" name="action" value="choose">
+          <input type="hidden" name="doctor_id" value="{{ doc.id }}">
+          <button type="submit" class="btn-choose green" style="font-size:.8rem">➕ Choose Doctor</button>
+        </form>
+      {% endif %}
+
+      {% if dp and dp.sub_specialization %}
+      <span style="font-size:.7rem;color:#8b949e;padding:6px 4px;align-self:center">{{ dp.sub_specialization }}</span>
+      {% endif %}
+    </div>
+
+  </div>
+  {% endfor %}
+</div>
+
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <div class="empty-state-icon">🩺</div>
+    <div style="font-size:.95rem;font-weight:700;color:var(--text);margin-bottom:6px">No verified doctors yet</div>
+    <div style="font-size:.82rem">Doctors will appear here once an admin verifies their credentials.</div>
+  </div>
+</div>
+{% endif %}
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+/* Flash messages as toasts */
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+  (function(){
+    const wrap = document.getElementById('toast-wrap');
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `{{ '✅' if cat == 'success' else '⚠️' }} {{ msg }}`;
+    wrap.appendChild(t);
+    setTimeout(() => { t.style.opacity='0'; t.style.transform='translateX(40px)'; t.style.transition='all .3s'; setTimeout(()=>t.remove(),300); }, 3500);
+  })();
+  {% endfor %}
+{% endwith %}
+
+/* Filter by search + spec pill */
+let activeSpec = '';
+document.querySelectorAll('.spec-pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.spec-pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeSpec = btn.dataset.spec;
+    filterCards();
+  });
+});
+
+function filterCards() {
+  const q = document.getElementById('doc-search').value.toLowerCase().trim();
+  document.querySelectorAll('.doc-card').forEach(card => {
+    const matchSearch = !q ||
+      card.dataset.name.includes(q) ||
+      card.dataset.spec.includes(q) ||
+      card.dataset.hospital.includes(q);
+    const matchSpec = !activeSpec || card.dataset.spec.includes(activeSpec.toLowerCase());
+    card.style.display = (matchSearch && matchSpec) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

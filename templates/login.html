@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chronexa – Sign In</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#30363d;--text:#e6edf3;--text2:#8b949e;--accent:#4f9cf9;--accent2:#3fb950;--danger:#f85149;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-wrap{display:flex;gap:0;max-width:860px;width:100%;border-radius:16px;overflow:hidden;border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.auth-left{flex:1;background:linear-gradient(135deg,#1a2744 0%,#0d1117 60%);padding:48px 40px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.auth-left::before{content:'';position:absolute;top:-60px;right:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(79,156,249,.15) 0%,transparent 70%)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:36px}
+.brand-icon{width:44px;height:44px;background:var(--accent);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.3rem}
+.brand-name{font-family:'Space Grotesk',sans-serif;font-size:1.5rem;font-weight:700}
+.brand-sub{font-size:.7rem;color:var(--text2);letter-spacing:1.5px;text-transform:uppercase}
+.feature-list{display:flex;flex-direction:column;gap:16px;margin-top:auto}
+.feature-item{display:flex;align-items:flex-start;gap:12px}
+.feature-icon{width:32px;height:32px;border-radius:8px;background:rgba(79,156,249,.1);border:1px solid rgba(79,156,249,.2);display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0}
+.feature-title{font-size:.875rem;font-weight:600;color:var(--text)}
+.feature-desc{font-size:.75rem;color:var(--text2);margin-top:1px}
+.disclaimer{margin-top:32px;font-size:.7rem;color:var(--text2);line-height:1.5;padding:10px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid var(--border)}
+.auth-right{width:360px;background:var(--surface);padding:40px 36px;display:flex;flex-direction:column;justify-content:center}
+.auth-title{font-family:'Space Grotesk',sans-serif;font-size:1.4rem;font-weight:700;margin-bottom:4px}
+.auth-subtitle{font-size:.85rem;color:var(--text2);margin-bottom:28px}
+.tab-group{display:flex;background:var(--bg);border-radius:8px;padding:3px;margin-bottom:24px;gap:2px}
+.tab-btn{flex:1;padding:7px;text-align:center;border-radius:6px;font-size:.8rem;font-weight:600;cursor:pointer;border:none;background:transparent;color:var(--text2);font-family:inherit;transition:all .15s}
+.tab-btn.active{background:var(--surface2);color:var(--text)}
+.form-group{margin-bottom:14px}
+.form-label{display:block;font-size:.75rem;font-weight:600;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.form-control{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-size:.9rem;font-family:inherit;transition:border-color .15s}
+.form-control:focus{outline:none;border-color:var(--accent)}
+select.form-control option{background:var(--surface2)}
+.btn-full{width:100%;padding:11px;border-radius:8px;background:var(--accent);color:#fff;border:none;font-size:.9rem;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s;margin-top:4px}
+.btn-full:hover{background:#3d8ae8}
+.flash-msg{padding:10px 14px;border-radius:8px;font-size:.82rem;margin-bottom:14px}
+.flash-danger{background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.3);color:#f85149}
+.flash-success{background:rgba(63,185,80,.12);border:1px solid rgba(63,185,80,.3);color:#3fb950}
+.flash-warning{background:rgba(210,153,34,.12);border:1px solid rgba(210,153,34,.3);color:#d29922}
+.demo-creds{background:rgba(79,156,249,.06);border:1px solid rgba(79,156,249,.2);border-radius:8px;padding:12px;margin-top:16px;font-size:.78rem}
+.demo-creds-title{font-weight:700;color:var(--accent);margin-bottom:6px}
+.demo-row{display:flex;justify-content:space-between;color:var(--text2);margin-top:3px}
+.demo-row code{color:var(--text);font-size:.75rem}
+</style>
+</head>
+<body>
+<div class="auth-wrap">
+  <!-- Left panel -->
+  <div class="auth-left">
+    <div>
+      <div class="brand">
+        <div class="brand-icon">⚕</div>
+        <div>
+          <div class="brand-name">Chronexa</div>
+          <div class="brand-sub">AI Health Intelligence</div>
+        </div>
+      </div>
+      <div style="margin-bottom:8px;font-family:'Space Grotesk',sans-serif;font-size:1.1rem;font-weight:600;line-height:1.4;color:#c9d1d9">
+        Your lab reports,<br>explained simply.
+      </div>
+      <div style="font-size:.82rem;color:var(--text2);line-height:1.6">
+        Upload any pathology report and get AI-powered insights, risk scores, and trend analysis — in plain language.
+      </div>
+    </div>
+    <div class="feature-list">
+      <div class="feature-item">
+        <div class="feature-icon">🔬</div>
+        <div><div class="feature-title">OCR Report Parsing</div><div class="feature-desc">Auto-extract values from PDF & images</div></div>
+      </div>
+      <div class="feature-item">
+        <div class="feature-icon">🧠</div>
+        <div><div class="feature-title">AI Disease Detection</div><div class="feature-desc">Anemia, Diabetes, Liver, Kidney & more</div></div>
+      </div>
+      <div class="feature-item">
+        <div class="feature-icon">📈</div>
+        <div><div class="feature-title">Trend Analysis</div><div class="feature-desc">Track health metrics across reports</div></div>
+      </div>
+      <div class="feature-item">
+        <div class="feature-icon">💬</div>
+        <div><div class="feature-title">AI Chatbot</div><div class="feature-desc">Ask anything in Hindi or English</div></div>
+      </div>
+    </div>
+    <div class="disclaimer">⚠️ Chronexa provides AI-assisted health insights only. This is NOT a medical diagnosis. Always consult a qualified doctor.</div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="auth-right">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+    <div class="flash-msg flash-{{ cat if cat != 'message' else 'info' }}">{{ msg }}</div>
+    {% endfor %}
+    {% endwith %}
+
+    <div class="tab-group">
+      <button class="tab-btn {% if not show_register %}active{% endif %}" onclick="showTab('login')">Sign In</button>
+      <button class="tab-btn {% if show_register %}active{% endif %}" onclick="showTab('register')">Register</button>
+    </div>
+
+    <!-- Login Form -->
+    <div id="login-form" {% if show_register %}style="display:none"{% endif %}>
+      <div class="auth-title">Welcome back</div>
+      <div class="auth-subtitle">Sign in to your Chronexa account</div>
+      <form method="POST" action="{{ url_for('login') }}">
+        <div class="form-group">
+          <label class="form-label">Username or Email</label>
+          <input class="form-control" type="text" name="username" placeholder="Enter username or email" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input class="form-control" type="password" name="password" placeholder="Enter password" required autocomplete="current-password">
+        </div>
+        <button class="btn-full" type="submit">Sign In →</button>
+      </form>
+      <div class="demo-creds">
+        <div class="demo-creds-title">🔑 Demo Credentials</div>
+        <div class="demo-row"><span>Patient:</span><code>patient1 / patient123</code></div>
+        <div class="demo-row"><span>Doctor:</span><code>dr_sharma / doctor123</code></div>
+        <div class="demo-row"><span>Admin:</span><code>admin / admin123</code></div>
+      </div>
+    </div>
+
+    <!-- Register Form -->
+    <div id="register-form" {% if not show_register %}style="display:none"{% endif %}>
+      <div class="auth-title">Create account</div>
+      <div class="auth-subtitle">Join Chronexa today</div>
+      <form method="POST" action="{{ url_for('register') }}">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input class="form-control" type="text" name="username" placeholder="Choose username" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" type="email" name="email" placeholder="Enter email" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input class="form-control" type="password" name="password" placeholder="Create password" required minlength="6">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Role</label>
+          <select class="form-control" name="role">
+            <option value="patient">Patient</option>
+            <option value="doctor">Doctor</option>
+          </select>
+        </div>
+        <button class="btn-full" type="submit">Create Account →</button>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+function showTab(t){
+  document.getElementById('login-form').style.display=t==='login'?'block':'none';
+  document.getElementById('register-form').style.display=t==='register'?'block':'none';
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{b.classList.toggle('active',(t==='login'&&i===0)||(t==='register'&&i===1))});
+}
+</script>
+</body>
+</html>

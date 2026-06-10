@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard – Chronexa{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">Admin Dashboard</div>
+  <div class="page-subtitle">System overview and control panel</div>
+</div>
+
+<!-- Stats -->
+<div class="grid grid-4" style="margin-bottom:20px">
+  <div class="stat-card">
+    <div class="stat-label">Total Users</div>
+    <div class="stat-value">{{ stats.total_users }}</div>
+    <div class="stat-sub">{{ stats.patients }} patients · {{ stats.doctors }} doctors</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total Reports</div>
+    <div class="stat-value">{{ stats.total_reports }}</div>
+    <div class="stat-sub">{{ stats.done_reports }} analyzed</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Completed</div>
+    <div class="stat-value" style="color:var(--accent2)">{{ stats.done_reports }}</div>
+    <div class="stat-sub">Successfully analyzed</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Failed</div>
+    <div class="stat-value" style="color:var(--danger)">{{ stats.failed_reports }}</div>
+    <div class="stat-sub">Analysis errors</div>
+  </div>
+</div>
+
+<!-- ── Pending Doctor Verifications ── -->
+{% if pending_doctors %}
+<div class="card" style="margin-bottom:20px;border:1px solid var(--warn, #d97706);border-radius:10px">
+  <div class="card-title" style="display:flex;align-items:center;gap:8px">
+    <span>⏳ Pending Doctor Verifications</span>
+    <span style="background:var(--warn,#d97706);color:#fff;font-size:.72rem;padding:2px 8px;border-radius:20px;font-weight:700">
+      {{ pending_doctors|length }}
+    </span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Doctor</th>
+        <th>Specialization</th>
+        <th>License No.</th>
+        <th>Experience</th>
+        <th>Joined</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u, dp in pending_doctors %}
+      <tr>
+        <td>
+          <div style="font-weight:600;font-size:.875rem">{{ dp.full_name or u.username }}</div>
+          <div style="color:var(--text2);font-size:.75rem">{{ u.email }}</div>
+        </td>
+        <td style="font-size:.82rem">{{ dp.specialization or '—' }}</td>
+        <td style="font-size:.82rem">{{ dp.medical_license_no or '—' }}</td>
+        <td style="font-size:.82rem">{{ dp.years_of_experience or '—' }} yrs</td>
+        <td style="font-size:.78rem;color:var(--text2)">{{ u.created_at.strftime('%d %b %Y') }}</td>
+        <td>
+          <div style="display:flex;gap:6px">
+            <form method="POST" action="{{ url_for('admin_verify_doctor', uid=u.id) }}" style="margin:0">
+              <input type="hidden" name="action" value="approve">
+              <button type="submit" class="btn btn-sm"
+                style="background:var(--accent2,#48bb78);color:#fff;border:none;cursor:pointer"
+                onclick="return confirm('Verify Dr. {{ dp.full_name or u.username }}?')">
+                ✅ Approve
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('admin_verify_doctor', uid=u.id) }}" style="margin:0">
+              <input type="hidden" name="action" value="reject">
+              <button type="submit" class="btn btn-ghost btn-sm"
+                style="color:var(--danger,#f56565);border-color:var(--danger,#f56565);cursor:pointer"
+                onclick="return confirm('Reject Dr. {{ dp.full_name or u.username }}?')">
+                ❌ Reject
+              </button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="grid grid-2" style="align-items:start">
+  <!-- Recent Users -->
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between">
+      <span>Recent Users</span>
+      <a href="{{ url_for('admin_users') }}" class="btn btn-ghost btn-sm">Manage All</a>
+    </div>
+    <table>
+      <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Joined</th></tr></thead>
+      <tbody>
+        {% for u in recent_users %}
+        <tr>
+          <td>
+            <div style="font-weight:600;font-size:.875rem">{{ u.username }}</div>
+            <div style="color:var(--text2);font-size:.75rem">{{ u.email }}</div>
+          </td>
+          <td>
+            <span class="badge {% if u.role=='admin' %}badge-moderate{% elif u.role=='doctor' %}badge-processing{% else %}badge-normal{% endif %}">{{ u.role }}</span>
+          </td>
+          <td>
+            <span class="badge {% if u.is_active %}badge-done{% else %}badge-failed{% endif %}">
+              {% if u.is_active %}Active{% else %}Disabled{% endif %}
+            </span>
+          </td>
+          <td style="font-size:.78rem;color:var(--text2)">{{ u.created_at.strftime('%d %b %Y') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Recent Reports -->
+  <div class="card">
+    <div class="card-title">Recent Reports</div>
+    <table>
+      <thead><tr><th>Patient</th><th>Type</th><th>Status</th><th>Date</th><th></th></tr></thead>
+      <tbody>
+        {% for r in recent_reports %}
+        <tr>
+          <td style="font-size:.82rem;font-weight:600">{{ r.user.username }}</td>
+          <td style="font-size:.8rem">{{ r.report_type }}</td>
+          <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
+          <td style="font-size:.78rem;color:var(--text2)">{{ r.uploaded_at.strftime('%d %b') }}</td>
+          <td>
+            <div style="display:flex;gap:4px">
+              <a href="{{ url_for('view_report', report_id=r.id) }}" class="btn btn-ghost btn-sm">View</a>
+              {% if r.status == 'failed' %}
+              <button onclick="reanalyze({{ r.id }})" class="btn btn-ghost btn-sm" style="color:var(--warn)">Retry</button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- System info -->
+<div class="card" style="margin-top:20px">
+  <div class="card-title">⚙️ System Information</div>
+  <div class="grid grid-3" style="gap:16px">
+    <div style="background:var(--surface2);border-radius:8px;padding:14px">
+      <div style="font-size:.75rem;color:var(--text2);font-weight:600;text-transform:uppercase;margin-bottom:6px">AI Engine Status</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--accent2);display:inline-block"></span>
+        <span style="font-size:.875rem;font-weight:600;color:var(--accent2)">Operational</span>
+      </div>
+    </div>
+    <div style="background:var(--surface2);border-radius:8px;padding:14px">
+      <div style="font-size:.75rem;color:var(--text2);font-weight:600;text-transform:uppercase;margin-bottom:6px">Database</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--accent2);display:inline-block"></span>
+        <span style="font-size:.875rem;font-weight:600;color:var(--accent2)">SQLite · Connected</span>
+      </div>
+    </div>
+    <div style="background:var(--surface2);border-radius:8px;padding:14px">
+      <div style="font-size:.75rem;color:var(--text2);font-weight:600;text-transform:uppercase;margin-bottom:6px">OCR Engine</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--accent2);display:inline-block"></span>
+        <span style="font-size:.875rem;font-weight:600;color:var(--accent2)">PyMuPDF + pytesseract</span>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:14px;font-size:.78rem;color:var(--text2)">
+    AI Modules: OCR Engine · Normalization · Disease Detection · Risk Scoring · Health Score · Trend Analysis · Alert Engine · Chatbot · Explanation · Recommendations
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function reanalyze(reportId){
+  if(!confirm('Re-analyze this report?')) return;
+  const res = await fetch(`/api/report/${reportId}/reanalyze`,{method:'POST'});
+  const d = await res.json();
+  alert(d.message);
+  location.reload();
+}
+</script>
+{% endblock %}

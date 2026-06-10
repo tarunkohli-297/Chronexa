@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Report History – Chronexa{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start">
+    <div>
+      <div class="page-title">Report History</div>
+      <div class="page-subtitle">All your uploaded reports and analysis results</div>
+    </div>
+    <a href="{{ url_for('upload_report') }}" class="btn btn-primary">📤 Upload New Report</a>
+  </div>
+</div>
+
+<div class="card">
+  {% if reports %}
+  <table>
+    <thead>
+      <tr>
+        <th>Report Type</th>
+        <th>Uploaded</th>
+        <th>Method</th>
+        <th>Status</th>
+        <th>Health Score</th>
+        <th>Risk</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in reports %}
+      {% set a = analyses.get(r.id) %}
+      <tr>
+        <td style="font-weight:600">{{ r.report_type }}</td>
+        <td style="color:var(--text2);font-size:.82rem">{{ r.uploaded_at.strftime('%d %b %Y, %I:%M %p') }}</td>
+        <td style="font-size:.8rem;color:var(--text2)">{{ r.upload_method }}</td>
+        <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
+        <td>
+          {% if a %}
+          <span style="font-weight:700;color:{% if a.health_score >= 75 %}#3fb950{% elif a.health_score >= 50 %}#d29922{% else %}#f85149{% endif %}">
+            {{ a.health_score|int }}/100
+          </span>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          {% if a %}<span class="badge badge-{{ a.risk_level|lower }}">{{ a.risk_level }}</span>{% else %}—{% endif %}
+        </td>
+        <td><a href="{{ url_for('view_report', report_id=r.id) }}" class="btn btn-ghost btn-sm">View →</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div style="text-align:center;padding:48px;color:var(--text2)">
+    <div style="font-size:2.5rem;margin-bottom:12px">📋</div>
+    <div style="font-size:1rem;font-weight:600;margin-bottom:6px">No reports yet</div>
+    <div style="font-size:.875rem;margin-bottom:16px">Upload your first lab report to get AI-powered health insights</div>
+    <a href="{{ url_for('upload_report') }}" class="btn btn-primary">Upload First Report</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

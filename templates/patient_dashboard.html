@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – Chronexa{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div class="page-title">Good {{ 'morning' if now().hour < 12 else ('afternoon' if now().hour < 17 else 'evening') }}, {{ profile.full_name if profile and profile.full_name else session.username }} 👋</div>
+  <div class="page-subtitle">Here's your health overview</div>
+</div>
+
+<!-- ── KPI Cards ── -->
+<div class="grid grid-4" style="margin-bottom:20px">
+
+  <div class="stat-card">
+    <div class="stat-label">Health Score</div>
+    {% if health_score and health_score > 0 %}
+      <div class="stat-value" style="color:{% if health_score >= 75 %}#3fb950{% elif health_score >= 50 %}#d29922{% else %}#f85149{% endif %}">
+        {{ health_score | int }}
+      </div>
+      <div class="stat-sub">out of 100</div>
+    {% else %}
+      <div class="stat-value" style="color:var(--text2)">—</div>
+      <div class="stat-sub">No report yet</div>
+    {% endif %}
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Risk Level</div>
+    {% if risk_level and risk_level != 'N/A' %}
+      <div class="stat-value" style="font-size:1.3rem;margin-top:8px">
+        {% set rl = risk_level | upper %}
+        {% if rl == 'HIGH' %}
+          <span class="badge badge-high" style="background:#f85149;color:#fff;padding:4px 10px;border-radius:6px">High</span>
+        {% elif rl == 'MODERATE' %}
+          <span class="badge badge-moderate" style="background:#d29922;color:#fff;padding:4px 10px;border-radius:6px">Moderate</span>
+        {% else %}
+          <span class="badge badge-low" style="background:#3fb950;color:#fff;padding:4px 10px;border-radius:6px">Low</span>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="stat-value" style="color:var(--text2)">—</div>
+    {% endif %}
+    <div class="stat-sub">Latest report</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Total Reports</div>
+    <div class="stat-value">{{ total_reports }}</div>
+    <div class="stat-sub">Uploaded</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Active Alerts</div>
+    <div class="stat-value" style="color:{% if unread_alerts and unread_alerts > 0 %}#f85149{% else %}#3fb950{% endif %}">
+      {{ unread_alerts if unread_alerts else 0 }}
+    </div>
+    <div class="stat-sub">Unread</div>
+  </div>
+
+</div>
+
+<!-- ── My Doctor Banner ── -->
+{% if assigned_doctor %}
+<div style="background:linear-gradient(135deg,#0d2b1a,#0a1e26);border:1px solid rgba(63,185,80,.25);border-radius:14px;padding:16px 22px;margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+  <div style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#276945,#1a4a35);border:2px solid rgba(63,185,80,.4);display:flex;align-items:center;justify-content:center;font-size:1.2rem;font-weight:800;color:#3fb950;flex-shrink:0">
+    {{ (assigned_doctor_profile.full_name or assigned_doctor.username)[0].upper() if assigned_doctor_profile else assigned_doctor.username[0].upper() }}
+  </div>
+  <div style="flex:1;min-width:0">
+    <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;color:#3fb950;font-weight:700;margin-bottom:2px">✓ Your Assigned Doctor</div>
+    <div style="font-weight:700;font-size:.95rem;color:#e6edf3">
+      Dr. {{ assigned_doctor_profile.full_name if assigned_doctor_profile and assigned_doctor_profile.full_name else assigned_doctor.username }}
+    </div>
+    <div style="font-size:.77rem;color:#8b949e;margin-top:2px">
+      {% if assigned_doctor_profile and assigned_doctor_profile.specialization %}{{ assigned_doctor_profile.specialization }}{% endif %}
+      {% if assigned_doctor_profile and assigned_doctor_profile.hospital_affiliation %} · {{ assigned_doctor_profile.hospital_affiliation }}{% endif %}
+    </div>
+  </div>
+  <a href="{{ url_for('choose_doctor_page') }}" class="btn btn-ghost btn-sm" style="font-size:.78rem;flex-shrink:0">🔄 Change Doctor</a>
+</div>
+{% else %}
+<!-- No doctor assigned — prominent CTA -->
+<div style="background:linear-gradient(135deg,#1a1205,#0d1117);border:1px solid rgba(251,191,36,.25);border-radius:14px;padding:16px 22px;margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+  <div style="width:46px;height:46px;border-radius:50%;background:rgba(251,191,36,.1);border:2px solid rgba(251,191,36,.3);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0">🩺</div>
+  <div style="flex:1;min-width:0">
+    <div style="font-weight:700;font-size:.92rem;color:#fbbf24;margin-bottom:2px">No Doctor Assigned Yet</div>
+    <div style="font-size:.78rem;color:#8b949e">Choose a verified doctor from our platform to get personalized care and prescriptions.</div>
+  </div>
+  <a href="{{ url_for('choose_doctor_page') }}" class="btn" style="background:linear-gradient(135deg,#92610a,#b07d12);color:#fff;border:none;font-weight:700;font-size:.82rem;padding:9px 18px;border-radius:10px;flex-shrink:0;text-decoration:none">➕ Choose Your Doctor</a>
+</div>
+{% endif %}
+
+<!-- ── Latest Report Summary + Active Alerts ── -->
+<div class="grid grid-2" style="margin-bottom:20px;align-items:start">
+
+  <div class="card">
+    <div class="card-title">Latest Report Summary</div>
+    {% if latest and latest_analysis %}
+      <div style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:600;font-size:.95rem">{{ latest.report_type }}</div>
+          <div style="color:var(--text2);font-size:.78rem;margin-top:2px">{{ latest.uploaded_at.strftime('%d %b %Y, %I:%M %p') }}</div>
+        </div>
+        <a href="{{ url_for('view_report', report_id=latest.id) }}" class="btn btn-primary btn-sm">View Details</a>
+      </div>
+      <div style="white-space:pre-wrap;font-size:.82rem;color:var(--text2);background:var(--surface2);border-radius:8px;padding:12px;line-height:1.6;max-height:160px;overflow-y:auto">{{ latest_analysis.summary }}</div>
+    {% elif latest and latest.status == 'processing' %}
+      <div style="text-align:center;padding:24px;color:var(--text2)">
+        <div style="font-size:1.5rem">⏳</div>
+        <div style="margin-top:8px;font-size:.875rem">Report is being analyzed…</div>
+      </div>
+    {% else %}
+      <div style="text-align:center;padding:32px;color:var(--text2)">
+        <div style="font-size:2rem">📄</div>
+        <div style="margin-top:8px;font-size:.9rem">No reports uploaded yet</div>
+        <a href="{{ url_for('upload_report') }}" class="btn btn-primary" style="margin-top:12px">Upload First Report</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>Active Alerts</span>
+      {% if alerts %}<button onclick="markAllRead()" class="btn btn-ghost btn-sm">Mark all read</button>{% endif %}
+    </div>
+    {% if alerts %}
+      {% for alert in alerts %}
+      <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(48,54,61,.5)" id="alert-{{ alert.id }}">
+        <span style="font-size:1rem">{% if alert.alert_type == 'critical' %}🔴{% elif alert.alert_type == 'reminder' %}🔔{% else %}⚠️{% endif %}</span>
+        <div style="flex:1">
+          <div style="font-size:.82rem;color:var(--text);line-height:1.4">{{ alert.message }}</div>
+          <div style="font-size:.72rem;color:var(--text2);margin-top:3px">{{ alert.created_at.strftime('%d %b %Y') }}</div>
+        </div>
+        <button onclick="dismissAlert({{ alert.id }})" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:.85rem;padding:2px 4px">✕</button>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div style="text-align:center;padding:24px;color:var(--text2);font-size:.875rem">✅ No active alerts</div>
+    {% endif %}
+  </div>
+
+</div>
+
+<!-- ── Recent Reports + Quick Actions ── -->
+<div class="grid grid-2" style="align-items:start;margin-bottom:20px">
+
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>Recent Reports</span>
+      <a href="{{ url_for('report_history') }}" class="btn btn-ghost btn-sm">View All</a>
+    </div>
+    {% if reports %}
+    <table>
+      <thead><tr><th>Type</th><th>Date</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for r in reports %}
+        <tr>
+          <td>{{ r.report_type }}</td>
+          <td style="color:var(--text2);font-size:.8rem">{{ r.uploaded_at.strftime('%d %b %Y') }}</td>
+          <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
+          <td><a href="{{ url_for('view_report', report_id=r.id) }}" class="btn btn-ghost btn-sm">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div style="text-align:center;padding:20px;color:var(--text2);font-size:.875rem">No reports yet</div>
+    {% endif %}
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card">
+      <div class="card-title">Quick Actions</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <a href="{{ url_for('upload_report') }}"    class="btn btn-primary" style="justify-content:center">📤 Upload Report</a>
+        <a href="{{ url_for('report_history') }}"   class="btn btn-ghost"   style="justify-content:center">📋 History</a>
+        <a href="{{ url_for('medications') }}"      class="btn btn-ghost"   style="justify-content:center">💊 Medications</a>
+        <a href="{{ url_for('patient_profile') }}"  class="btn btn-ghost"   style="justify-content:center">👤 Profile</a>
+        <a href="{{ url_for('choose_doctor_page') }}" class="btn btn-ghost" style="justify-content:center;grid-column:span 2;border-color:rgba(79,156,249,.3);color:#4f9cf9">🩺 Choose / Change Doctor</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Active Medications</div>
+      {% if medications %}
+        {% for m in medications[:4] %}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(48,54,61,.5)">
+          <div>
+            <div style="font-size:.875rem;font-weight:600">{{ m.medicine_name }}</div>
+            <div style="font-size:.75rem;color:var(--text2)">{{ m.dosage }} · {{ m.frequency }}</div>
+          </div>
+          <span class="badge badge-done">Active</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="color:var(--text2);font-size:.82rem;text-align:center;padding:12px 0">No active medications</div>
+      {% endif %}
+      <a href="{{ url_for('medications') }}" class="btn btn-ghost btn-sm" style="margin-top:10px;width:100%;justify-content:center">Manage Medications</a>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ AI TOOLS — MediBot + HealthLens ══ -->
+<div class="grid grid-2" style="margin-bottom:16px;gap:16px">
+
+  <!-- MediBot Card -->
+  <div class="card" style="background:linear-gradient(135deg,#0d1f35 0%,#0d1117 100%);border:1px solid rgba(79,156,249,.22);position:relative;overflow:hidden">
+    <div style="position:absolute;top:-28px;right:-28px;width:110px;height:110px;background:radial-gradient(circle,rgba(79,156,249,.13),transparent 70%);pointer-events:none"></div>
+    <div style="display:flex;align-items:flex-start;gap:14px">
+      <div style="width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#1a4a7a,#2d6da8);display:flex;align-items:center;justify-content:center;font-size:1.4rem;border:1px solid rgba(79,156,249,.35);box-shadow:0 0 18px rgba(79,156,249,.18);flex-shrink:0">🤖</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:.95rem;color:#e6edf3;margin-bottom:3px">MediBot AI Assistant</div>
+        <div style="font-size:.77rem;color:#8b949e;line-height:1.55;margin-bottom:11px">Ask anything about your reports in <strong style="color:#4f9cf9">English</strong>, <strong style="color:#4f9cf9">Hindi</strong> या <strong style="color:#4f9cf9">Hinglish</strong>. Personalized answers from your actual lab data.</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <a href="{{ url_for('medibot_page') }}" class="btn btn-primary" style="font-size:.81rem;padding:7px 15px">💬 Open MediBot</a>
+          <span style="font-size:.7rem;color:#8b949e">Llama 3.3 70B · Multilingual</span>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:13px;padding-top:12px;border-top:1px solid rgba(79,156,249,.1)">
+      <div style="font-size:.68rem;color:#8b949e;margin-bottom:7px;font-weight:600;letter-spacing:.07em;text-transform:uppercase">Quick Questions</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a href="{{ url_for('medibot_page') }}" class="btn btn-ghost" style="font-size:.71rem;padding:3px 10px;border-radius:20px">🩸 Hemoglobin normal hai?</a>
+        <a href="{{ url_for('medibot_page') }}" class="btn btn-ghost" style="font-size:.71rem;padding:3px 10px;border-radius:20px">💉 Diabetes risk?</a>
+        <a href="{{ url_for('medibot_page') }}" class="btn btn-ghost" style="font-size:.71rem;padding:3px 10px;border-radius:20px">🥗 Diet tips</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- HealthLens Card -->
+  <div class="card" style="background:linear-gradient(135deg,#0d1f1a 0%,#0d1117 100%);border:1px solid rgba(63,185,80,.2);position:relative;overflow:hidden">
+    <div style="position:absolute;top:-28px;right:-28px;width:110px;height:110px;background:radial-gradient(circle,rgba(63,185,80,.1),transparent 70%);pointer-events:none"></div>
+    <div style="display:flex;align-items:flex-start;gap:14px">
+      <div style="width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#1a3d2b,#276945);display:flex;align-items:center;justify-content:center;font-size:1.4rem;border:1px solid rgba(63,185,80,.3);box-shadow:0 0 18px rgba(63,185,80,.12);flex-shrink:0">📊</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:.95rem;color:#e6edf3;margin-bottom:3px">HealthLens Analytics</div>
+        <div style="font-size:.77rem;color:#8b949e;line-height:1.55;margin-bottom:11px">Power BI-style dashboard — <strong style="color:#3fb950">trend charts</strong>, body system scores, radar analysis, and AI insights across all reports.</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <a href="{{ url_for('healthlens_page') }}" class="btn" style="background:linear-gradient(135deg,#276945,#2f855a);color:#fff;border:none;font-size:.81rem;padding:7px 15px;border-radius:8px;font-weight:600;text-decoration:none">📈 Open HealthLens</a>
+          <span style="font-size:.7rem;color:#8b949e">Multi-report · Chart.js</span>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:13px;padding-top:12px;border-top:1px solid rgba(63,185,80,.1)">
+      <div style="font-size:.68rem;color:#8b949e;margin-bottom:7px;font-weight:600;letter-spacing:.07em;text-transform:uppercase">Quick Stats</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        <div style="text-align:center;padding:7px 6px;background:rgba(63,185,80,.06);border-radius:8px;border:1px solid rgba(63,185,80,.12)">
+          <div style="font-size:.95rem;font-weight:700;color:{% if health_score and health_score >= 75 %}#3fb950{% elif health_score and health_score >= 50 %}#d29922{% else %}#f85149{% endif %}">{{ health_score | int if health_score else '—' }}</div>
+          <div style="font-size:.63rem;color:#8b949e;margin-top:1px">Score</div>
+        </div>
+        <div style="text-align:center;padding:7px 6px;background:rgba(79,156,249,.06);border-radius:8px;border:1px solid rgba(79,156,249,.12)">
+          <div style="font-size:.95rem;font-weight:700;color:#4f9cf9">{{ total_reports }}</div>
+          <div style="font-size:.63rem;color:#8b949e;margin-top:1px">Reports</div>
+        </div>
+        <div style="text-align:center;padding:7px 6px;background:rgba(210,153,34,.06);border-radius:8px;border:1px solid rgba(210,153,34,.12)">
+          <div style="font-size:.95rem;font-weight:700;color:#d29922">{{ unread_alerts if unread_alerts else 0 }}</div>
+          <div style="font-size:.63rem;color:#8b949e;margin-top:1px">Alerts</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Quick Chat (inline mini MediBot) ── -->
+<div class="card" style="margin-top:0">
+  <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+    <span>💬 Quick Ask MediBot</span>
+    <a href="{{ url_for('medibot_page') }}" class="btn btn-ghost btn-sm">Full Chat →</a>
+  </div>
+  <div style="font-size:.78rem;color:var(--text2);margin-bottom:10px">Quick question? Type here or open full MediBot for a richer experience.</div>
+  <div id="chat-messages" style="max-height:200px;overflow-y:auto;margin-bottom:10px;display:flex;flex-direction:column;gap:7px"></div>
+  <div style="display:flex;gap:8px">
+    <input id="chat-input" class="form-control"
+           placeholder="Ask about your health… (e.g. 'Is my hemoglobin low?')"
+           style="flex:1" onkeydown="if(event.key==='Enter')sendChat()">
+    <button class="btn btn-primary" onclick="sendChat()">Send</button>
+  </div>
+  <div style="font-size:.69rem;color:var(--text2);margin-top:6px">⚠️ AI-generated health insights only — not a substitute for medical diagnosis.</div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+function markAllRead(){
+  fetch('/api/alerts/read-all',{method:'POST'}).then(()=>{
+    document.querySelectorAll('[id^="alert-"]').forEach(e=>e.remove());
+  });
+}
+function dismissAlert(id){
+  fetch('/api/alerts/read/'+id,{method:'POST'}).then(()=>{
+    const el=document.getElementById('alert-'+id);
+    if(el){ el.style.opacity='0'; setTimeout(()=>el.remove(),300); }
+  });
+}
+
+const chatMessages = document.getElementById('chat-messages');
+const chatInput    = document.getElementById('chat-input');
+
+function addMessage(text, isUser){
+  const div    = document.createElement('div');
+  div.style.cssText = `display:flex;justify-content:${isUser?'flex-end':'flex-start'}`;
+  const bubble = document.createElement('div');
+  bubble.style.cssText = `max-width:80%;padding:8px 12px;border-radius:${isUser?'12px 12px 4px 12px':'12px 12px 12px 4px'};font-size:.83rem;line-height:1.5;background:${isUser?'#4f9cf9':'#1c2128'};color:${isUser?'#fff':'#e6edf3'};white-space:pre-wrap`;
+  bubble.innerHTML = text.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  div.appendChild(bubble);
+  chatMessages.appendChild(div);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+async function sendChat(){
+  const msg = chatInput.value.trim();
+  if(!msg) return;
+  chatInput.value = '';
+  addMessage(msg, true);
+
+  const loading = document.createElement('div');
+  loading.id = 'loading-msg';
+  loading.style.cssText = 'display:flex;justify-content:flex-start';
+  loading.innerHTML = '<div style="padding:8px 12px;border-radius:12px 12px 12px 4px;background:#1c2128;color:#8b949e;font-size:.83rem">Thinking…</div>';
+  chatMessages.appendChild(loading);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+
+  try {
+    const res  = await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg})});
+    const data = await res.json();
+    document.getElementById('loading-msg')?.remove();
+    addMessage(data.response || 'Sorry, I could not process that.', false);
+  } catch(e) {
+    document.getElementById('loading-msg')?.remove();
+    addMessage('Connection error. Please try again.', false);
+  }
+}
+
+addMessage('Hello! 👋 I\'m MediBot. Ask me anything about your health reports — English, Hindi, Hinglish sab chalega!', false);
+</script>
+{% endblock %}

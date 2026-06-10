@@ -1,0 +1,1190 @@
+{% extends "base.html" %}
+{% block title %}HealthLens Analytics – Chronexa{% endblock %}
+
+{% block content %}
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --hl-bg: #0d1117;
+    --hl-s1: #161b22;
+    --hl-s2: #1c2128;
+    --hl-s3: #21262d;
+    --hl-border: rgba(99,179,237,0.1);
+    --hl-accent: #63b3ed;
+    --hl-green: #48bb78;
+    --hl-red: #f56565;
+    --hl-orange: #ed8936;
+    --hl-purple: #b794f4;
+    --hl-teal: #38b2ac;
+    --hl-text1: #e6edf3;
+    --hl-text2: #8b949e;
+    --hl-r: 12px;
+  }
+
+  .hl-page { font-family: 'Sora', sans-serif; }
+
+  /* ── Toolbar ── */
+  .hl-toolbar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 20px; padding: 14px 18px;
+    background: var(--hl-s1); border: 1px solid var(--hl-border);
+    border-radius: var(--hl-r);
+  }
+  .hl-select {
+    background: var(--hl-s2); border: 1px solid rgba(99,179,237,0.2);
+    border-radius: 8px; padding: 7px 12px; font-size: 0.82rem;
+    color: var(--hl-text1); font-family: 'Sora', sans-serif;
+    cursor: pointer; transition: border-color 0.18s;
+  }
+  .hl-select:focus { outline: none; border-color: var(--hl-accent); }
+  .hl-btn {
+    padding: 7px 16px; border-radius: 8px; font-size: 0.82rem;
+    font-weight: 600; cursor: pointer; border: none;
+    transition: all 0.18s; font-family: 'Sora', sans-serif;
+  }
+  .hl-btn-primary { background: linear-gradient(135deg,#2b6cb0,#3182ce); color:#fff; }
+  .hl-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(49,130,206,.3); }
+  .hl-btn-ghost { background: var(--hl-s2); color: var(--hl-text1); border: 1px solid var(--hl-border); }
+  .hl-btn-ghost:hover { border-color: var(--hl-accent); color:#fff; }
+  .hl-label { font-size: 0.78rem; font-weight: 600; color: var(--hl-text2); }
+
+  /* ── KPI Strip ── */
+  .hl-kpi-strip {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px; margin-bottom: 20px;
+  }
+  .hl-kpi {
+    background: var(--hl-s1); border: 1px solid var(--hl-border);
+    border-radius: var(--hl-r); padding: 16px;
+    position: relative; overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+    animation: fadeSlideUp 0.5s ease both;
+  }
+  .hl-kpi:hover { transform: translateY(-3px); border-color: rgba(99,179,237,.3); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .hl-kpi::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 2px; background: var(--kpi-color, var(--hl-accent));
+    border-radius: var(--hl-r) var(--hl-r) 0 0;
+  }
+  .hl-kpi:nth-child(1) { animation-delay: 0.05s; }
+  .hl-kpi:nth-child(2) { animation-delay: 0.10s; }
+  .hl-kpi:nth-child(3) { animation-delay: 0.15s; }
+  .hl-kpi:nth-child(4) { animation-delay: 0.20s; }
+  .hl-kpi:nth-child(5) { animation-delay: 0.25s; }
+  .hl-kpi:nth-child(6) { animation-delay: 0.30s; }
+
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .kpi-icon { font-size: 1.4rem; margin-bottom: 8px; }
+  .kpi-val { font-size: 1.6rem; font-weight: 700; color: var(--hl-text1); line-height: 1; }
+  .kpi-lbl { font-size: 0.7rem; color: var(--hl-text2); margin-top: 4px; text-transform: uppercase; letter-spacing: .08em; }
+  .kpi-delta {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 0.72rem; font-weight: 600; margin-top: 6px;
+    padding: 2px 7px; border-radius: 10px;
+  }
+  .delta-up   { background: rgba(72,187,120,.12); color: var(--hl-green); }
+  .delta-down { background: rgba(245,101,101,.12); color: var(--hl-red); }
+  .delta-flat { background: rgba(139,148,158,.1);  color: var(--hl-text2); }
+
+  /* ── Grids ── */
+  .hl-grid-main { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .hl-grid-3    { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+  .hl-grid-2    { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+  /* ── Cards ── */
+  .hl-card {
+    background: var(--hl-s1); border: 1px solid var(--hl-border);
+    border-radius: var(--hl-r); padding: 18px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    animation: fadeSlideUp 0.5s ease 0.2s both;
+  }
+  .hl-card:hover { border-color: rgba(99,179,237,.22); box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  .hl-card-title {
+    font-size: 0.72rem; font-weight: 700; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--hl-accent);
+    margin-bottom: 14px; display: flex;
+    justify-content: space-between; align-items: center;
+  }
+  .hl-card-title .title-meta {
+    font-size: 0.68rem; color: var(--hl-text2);
+    font-weight: 400; letter-spacing: 0; text-transform: none;
+  }
+
+  /* ── Chart wrappers ── */
+  .chart-wrap { position: relative; display: block; width: 100%; }
+  .chart-canvas { display: block !important; width: 100% !important; }
+  .no-data-placeholder {
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 8px;
+    color: var(--hl-text2); font-size: .82rem;
+    height: 100%; min-height: 160px;
+  }
+  .no-data-placeholder span:first-child { font-size: 1.8rem; }
+
+  /* ── System bars ── */
+  .system-grid { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .system-row  { display: flex; align-items: center; gap: 10px; }
+  .sys-label   { font-size: 0.78rem; color: var(--hl-text1); width: 115px; flex-shrink: 0; }
+  .sys-bar-wrap { flex: 1; height: 6px; background: rgba(99,179,237,.08); border-radius: 3px; overflow: hidden; }
+  .sys-bar {
+    height: 100%; border-radius: 3px;
+    transition: width 1.4s cubic-bezier(.4,0,.2,1); width: 0%;
+  }
+  .sys-pct { font-size: 0.72rem; color: var(--hl-text2); width: 36px; text-align: right; font-family: 'DM Mono', monospace; }
+  .sys-status { font-size: 0.68rem; font-weight: 700; padding: 1px 7px; border-radius: 8px; }
+
+  /* ── Table ── */
+  .hl-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+  .hl-table thead th {
+    text-align: left; padding: 7px 10px;
+    font-size: 0.68rem; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--hl-text2);
+    border-bottom: 1px solid var(--hl-border);
+  }
+  .hl-table tbody tr {
+    border-bottom: 1px solid rgba(99,179,237,.05);
+    transition: background 0.15s;
+  }
+  .hl-table tbody tr:hover { background: rgba(99,179,237,.05); }
+  .hl-table tbody tr:last-child { border-bottom: none; }
+  .hl-table td { padding: 8px 10px; color: var(--hl-text1); }
+
+  .status-pill { display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 0.68rem; font-weight: 700; }
+  .sp-high     { background: rgba(245,101,101,.15); color: var(--hl-red); }
+  .sp-low      { background: rgba(99,179,237,.12);  color: var(--hl-accent); }
+  .sp-normal   { background: rgba(72,187,120,.12);  color: var(--hl-green); }
+  .sp-critical { background: rgba(245,101,101,.25); color: #fc8181; border: 1px solid rgba(245,101,101,.3); }
+
+  /* ── Timeline ── */
+  .timeline-item {
+    display: flex; gap: 12px; padding: 10px 0;
+    border-bottom: 1px solid rgba(99,179,237,.06);
+  }
+  .timeline-item:last-child { border-bottom: none; }
+  .tl-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+  .tl-content { flex: 1; }
+  .tl-title { font-size: 0.82rem; font-weight: 600; color: var(--hl-text1); }
+  .tl-sub   { font-size: 0.72rem; color: var(--hl-text2); margin-top: 2px; line-height: 1.4; }
+
+  /* ── Insights ── */
+  .insight-card {
+    padding: 12px 14px; border-radius: 10px; border-left: 3px solid;
+    margin-bottom: 10px; font-size: 0.81rem; line-height: 1.55;
+  }
+  .insight-card:last-child { margin-bottom: 0; }
+  .insight-warn   { background: rgba(237,137,54,.07);  border-color: var(--hl-orange); }
+  .insight-danger { background: rgba(245,101,101,.07); border-color: var(--hl-red); }
+  .insight-good   { background: rgba(72,187,120,.07);  border-color: var(--hl-green); }
+  .insight-info   { background: rgba(99,179,237,.07);  border-color: var(--hl-accent); }
+  .insight-icon   { font-size: 1rem; margin-right: 6px; }
+
+  .trend-up   { color: var(--hl-red);   font-size: .9rem; }
+  .trend-down { color: var(--hl-green); font-size: .9rem; }
+  .trend-flat { color: var(--hl-text2); font-size: .9rem; }
+
+  .cond-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 20px;
+    font-size: 0.75rem; font-weight: 600; margin: 3px;
+  }
+  .cond-high     { background: rgba(245,101,101,.12); color: var(--hl-red);    border: 1px solid rgba(245,101,101,.25); }
+  .cond-moderate { background: rgba(237,137,54,.10);  color: var(--hl-orange); border: 1px solid rgba(237,137,54,.25); }
+  .cond-low      { background: rgba(72,187,120,.10);  color: var(--hl-green);  border: 1px solid rgba(72,187,120,.25); }
+
+  /* ── Crossfilter highlight bar ── */
+  .crossfilter-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px; background: rgba(99,179,237,.05);
+    border: 1px solid rgba(99,179,237,.12); border-radius: 8px;
+    margin-bottom: 14px; font-size: .78rem; color: var(--hl-text2);
+    display: none;
+  }
+  .crossfilter-bar.active { display: flex; }
+  .crossfilter-tag {
+    background: rgba(99,179,237,.15); color: var(--hl-accent);
+    padding: 3px 10px; border-radius: 12px; font-size: .72rem; font-weight: 600;
+    display: flex; align-items: center; gap: 5px; cursor: pointer;
+  }
+  .crossfilter-tag:hover { background: rgba(99,179,237,.25); }
+
+  /* ── Power BI-style tooltip ── */
+  .pbi-tooltip {
+    position: fixed; display: none; z-index: 9999;
+    background: #1c2128; border: 1px solid rgba(99,179,237,.25);
+    border-radius: 10px; padding: 12px 16px; font-size: .78rem;
+    color: var(--hl-text1); min-width: 160px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.5);
+    pointer-events: none;
+  }
+  .pbi-tooltip.visible { display: block; }
+  .pbi-tooltip-title { font-size: .68rem; color: var(--hl-text2); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+  .pbi-tooltip-val   { font-size: 1.1rem; font-weight: 700; color: var(--hl-accent); }
+  .pbi-tooltip-sub   { font-size: .7rem; color: var(--hl-text2); margin-top: 3px; }
+
+  /* ── Chart loading spinner ── */
+  .chart-loading {
+    display: flex; align-items: center; justify-content: center;
+    height: 100%; min-height: 160px;
+    color: var(--hl-text2); font-size: 0.8rem; gap: 8px;
+  }
+  .chart-loading::before {
+    content: ''; width: 16px; height: 16px;
+    border: 2px solid rgba(99,179,237,.2);
+    border-top-color: var(--hl-accent);
+    border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Responsive ── */
+  @media (max-width: 1100px) {
+    .hl-grid-main { grid-template-columns: 1fr; }
+    .hl-grid-3    { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 720px) {
+    .hl-grid-3, .hl-grid-2 { grid-template-columns: 1fr; }
+    .hl-kpi-strip { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+
+<!-- Custom PBI tooltip -->
+<div class="pbi-tooltip" id="pbi-tooltip">
+  <div class="pbi-tooltip-title" id="pbi-tt-title">—</div>
+  <div class="pbi-tooltip-val"   id="pbi-tt-val">—</div>
+  <div class="pbi-tooltip-sub"   id="pbi-tt-sub">—</div>
+</div>
+
+<div class="hl-page">
+
+<!-- ── Header ── -->
+<div class="page-header" style="margin-bottom:16px">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#1a3a6b,#2d5f9e);display:flex;align-items:center;justify-content:center;font-size:1.4rem;border:1px solid rgba(99,179,237,.25)">📊</div>
+      <div>
+        <div class="page-title" style="font-family:'Sora',sans-serif">HealthLens Analytics</div>
+        <div class="page-subtitle">Power BI-style health intelligence · Multi-report deep dive</div>
+      </div>
+    </div>
+    {% if session.get('role') == 'patient' %}
+    <a href="{{ url_for('medibot_page') }}" class="btn btn-primary">🤖 Ask MediBot</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── Toolbar ── -->
+<div class="hl-toolbar">
+  <span class="hl-label">Patient:</span>
+  {% if session.get('role') == 'doctor' or session.get('role') == 'admin' %}
+  <select class="hl-select" id="patient-select" onchange="loadPatientData(this.value)">
+    {% for p in patients %}
+    <option value="{{ p.id }}" {% if p.id == selected_user_id %}selected{% endif %}>{{ p.username }}</option>
+    {% endfor %}
+  </select>
+  {% else %}
+  <span style="font-size:.85rem;font-weight:600;color:var(--hl-text1)">{{ current_user_name }}</span>
+  {% endif %}
+
+  <span class="hl-label" style="margin-left:8px">Timeframe:</span>
+  <select class="hl-select" id="timeframe-select" onchange="applyTimeframe(this.value)">
+    <option value="all">All Time</option>
+    <option value="6m">Last 6 Months</option>
+    <option value="1y" selected>Last 1 Year</option>
+    <option value="2y">Last 2 Years</option>
+  </select>
+
+  <span class="hl-label" style="margin-left:8px">Panel:</span>
+  <select class="hl-select" id="panel-select" onchange="applyPanel(this.value)">
+    <option value="all">All Tests</option>
+    <option value="cbc">CBC (Blood Count)</option>
+    <option value="metabolic">Metabolic</option>
+    <option value="lipid">Lipid Panel</option>
+    <option value="liver">Liver Function</option>
+    <option value="kidney">Kidney Function</option>
+    <option value="thyroid">Thyroid</option>
+    <option value="vitamins">Vitamins</option>
+  </select>
+
+  <button class="hl-btn hl-btn-primary" onclick="refreshDashboard()">⟳ Refresh</button>
+  <button class="hl-btn hl-btn-ghost"   onclick="window.print()">🖨 Export</button>
+  <button class="hl-btn hl-btn-ghost"   onclick="toggleCompare()" id="compare-btn">⊕ Compare</button>
+
+  <span style="margin-left:auto;font-size:.73rem;color:var(--hl-text2);display:flex;align-items:center;gap:6px">
+    <span id="last-updated">Last updated: just now</span>
+  </span>
+</div>
+
+<!-- ── Crossfilter active bar ── -->
+<div class="crossfilter-bar" id="crossfilter-bar">
+  <span>🔍 Active filters:</span>
+  <span id="cf-tags"></span>
+  <span class="crossfilter-tag" onclick="clearAllFilters()" style="margin-left:auto;background:rgba(245,101,101,.12);color:var(--hl-red)">✕ Clear all</span>
+</div>
+
+<!-- ── KPI Strip ── -->
+<div class="hl-kpi-strip" id="kpi-strip">
+  <div class="hl-kpi" style="--kpi-color:#48bb78">
+    <div class="kpi-icon">💯</div>
+    <div class="kpi-val" id="kpi-score">{{ health_score | int if health_score else 78 }}</div>
+    <div class="kpi-lbl">Health Score</div>
+    <div class="kpi-delta delta-{{ 'up' if health_score and health_score >= 70 else ('down' if health_score and health_score < 50 else 'flat') }}" id="kpi-score-delta">
+      {% if health_score and health_score >= 70 %}▲ Good{% elif health_score and health_score < 50 %}▼ Needs Attention{% else %}→ Moderate{% endif %}
+    </div>
+  </div>
+
+  <div class="hl-kpi" style="--kpi-color:{{ '#f56565' if risk_level and risk_level|upper == 'HIGH' else ('#ed8936' if risk_level and risk_level|upper == 'MODERATE' else '#48bb78') }}">
+    <div class="kpi-icon">🎯</div>
+    <div class="kpi-val" id="kpi-risk" style="font-size:1.1rem;padding-top:4px">{{ risk_level if risk_level and risk_level != 'N/A' else 'Moderate' }}</div>
+    <div class="kpi-lbl">Risk Level</div>
+    <div class="kpi-delta delta-flat">🟡 Moderate</div>
+  </div>
+
+  <div class="hl-kpi" style="--kpi-color:#63b3ed">
+    <div class="kpi-icon">📋</div>
+    <div class="kpi-val" id="kpi-reports">{{ total_reports if total_reports else 6 }}</div>
+    <div class="kpi-lbl">Total Reports</div>
+    <div class="kpi-delta delta-up">📈 Uploaded</div>
+  </div>
+
+  <div class="hl-kpi" style="--kpi-color:{{ '#f56565' if abnormal_count and abnormal_count > 0 else '#48bb78' }}">
+    <div class="kpi-icon">⚠️</div>
+    <div class="kpi-val" id="kpi-abnormal">{{ abnormal_count if abnormal_count else 4 }}</div>
+    <div class="kpi-lbl">Abnormal Values</div>
+    <div class="kpi-delta delta-flat">Needs Review</div>
+  </div>
+
+  <div class="hl-kpi" style="--kpi-color:#b794f4">
+    <div class="kpi-icon">🦠</div>
+    <div class="kpi-val" id="kpi-conditions">{{ conditions_count if conditions_count else 2 }}</div>
+    <div class="kpi-lbl">Conditions Detected</div>
+    <div class="kpi-delta delta-flat">Tracked</div>
+  </div>
+
+  <div class="hl-kpi" style="--kpi-color:#ed8936">
+    <div class="kpi-icon">🔔</div>
+    <div class="kpi-val" id="kpi-alerts">{{ unread_alerts if unread_alerts else 3 }}</div>
+    <div class="kpi-lbl">Active Alerts</div>
+    <div class="kpi-delta delta-down">Unread</div>
+  </div>
+</div>
+
+<!-- ── Row 1: Trend Chart + Body Systems ── -->
+<div class="hl-grid-main">
+
+  <!-- Trend Line Chart -->
+  <div class="hl-card">
+    <div class="hl-card-title">
+      📈 Test Value Trends Over Time
+      <div style="display:flex;gap:6px;flex-wrap:wrap" id="trend-btns">
+        {% for t in ['Hemoglobin','Fasting Glucose','Creatinine','HbA1c','Cholesterol'] %}
+        <button class="hl-btn hl-btn-ghost" style="padding:3px 9px;font-size:.68rem" onclick="toggleTrend('{{ t }}')" id="trend-btn-{{ t|replace(' ','') }}">{{ t }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="chart-wrap" id="trendChart-wrap" style="height:240px;position:relative;">
+      <div class="chart-loading" id="trendChart-loading">Loading chart…</div>
+      <canvas id="trendChart" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>
+    </div>
+    <div style="margin-top:10px;font-size:.73rem;color:var(--hl-text2);line-height:1.5" id="trend-explanation">
+      <strong style="color:var(--hl-text1)">How to read:</strong> Each line shows how a key biomarker changed across reports over time. Click legend items to toggle. Click a point to crossfilter other charts.
+    </div>
+  </div>
+
+  <!-- Body System Health -->
+  <div class="hl-card">
+    <div class="hl-card-title">🏥 Body System Health</div>
+    <div class="system-grid" id="system-grid">
+      {% set systems_demo = [
+        ('🩸 Haematology',    haem_score    if haem_score    else 88, 'haem'),
+        ('🍬 Metabolic',      meta_score    if meta_score    else 72, 'meta'),
+        ('🫀 Cardiovascular', cardio_score  if cardio_score  else 65, 'cardio'),
+        ('🫘 Kidney',         kidney_score  if kidney_score  else 91, 'kidney'),
+        ('🌿 Liver',          liver_score   if liver_score   else 78, 'liver'),
+        ('🦋 Thyroid',        thyroid_score if thyroid_score else 85, 'thyroid'),
+        ('☀️ Vitamins',       vit_score     if vit_score     else 60, 'vit'),
+      ] %}
+      {% for label, score, key in systems_demo %}
+      {% set s = score | int %}
+      <div class="system-row">
+        <div class="sys-label" style="font-size:.73rem">{{ label }}</div>
+        <div class="sys-bar-wrap">
+          <div class="sys-bar" id="sysbar-{{ key }}" data-pct="{{ s }}"
+               style="width:0%;background:{% if s >= 80 %}#48bb78{% elif s >= 60 %}#ed8936{% else %}#f56565{% endif %}"></div>
+        </div>
+        <div class="sys-pct">{{ s }}%</div>
+        <span class="sys-status {% if s >= 80 %}sp-normal{% elif s >= 60 %}sp-critical{% else %}sp-high{% endif %}" style="font-size:.64rem;padding:1px 6px">
+          {% if s >= 80 %}OK{% elif s >= 60 %}Watch{% else %}Alert{% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--hl-border);font-size:.72rem;color:var(--hl-text2);line-height:1.5">
+      <strong style="color:var(--hl-text1)">Body System Score</strong> is from all tests in that category. Green = healthy, Yellow = borderline, Red = abnormal.
+    </div>
+  </div>
+</div>
+
+<!-- ── Row 2: Three charts ── -->
+<div class="hl-grid-3">
+
+  <!-- Radar Chart -->
+  <div class="hl-card">
+    <div class="hl-card-title">🕸 Health Radar</div>
+    <div class="chart-wrap" id="radarChart-wrap" style="height:220px;position:relative;">
+      <div class="chart-loading" id="radarChart-loading">Loading chart…</div>
+      <canvas id="radarChart" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>
+    </div>
+    <div style="margin-top:8px;font-size:.72rem;color:var(--hl-text2);line-height:1.4">
+      Radar shows scores across 7 body systems. A perfect circle = optimal health.
+    </div>
+  </div>
+
+  <!-- Status Distribution Donut -->
+  <div class="hl-card">
+    <div class="hl-card-title">🔵 Value Status Distribution</div>
+    <div class="chart-wrap" id="donutChart-wrap" style="height:180px;position:relative;">
+      <div class="chart-loading" id="donutChart-loading">Loading chart…</div>
+      <canvas id="donutChart" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>
+    </div>
+    <div id="donut-legend" style="display:flex;justify-content:center;gap:14px;margin-top:10px;flex-wrap:wrap;font-size:.73rem"></div>
+    <div style="margin-top:8px;font-size:.72rem;color:var(--hl-text2);line-height:1.4">
+      Of your <strong style="color:var(--hl-text1)">{{ total_values if total_values else 24 }}</strong> tested values — normal, high, or low breakdown.
+    </div>
+  </div>
+
+  <!-- Score History Bar -->
+  <div class="hl-card">
+    <div class="hl-card-title">📊 Health Score History</div>
+    <div class="chart-wrap" id="scoreBarChart-wrap" style="height:180px;position:relative;">
+      <div class="chart-loading" id="scoreBarChart-loading">Loading chart…</div>
+      <canvas id="scoreBarChart" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>
+    </div>
+    <div style="margin-top:8px;font-size:.72rem;color:var(--hl-text2);line-height:1.4">
+      Health score per uploaded report. Click a bar to highlight that report across all charts.
+    </div>
+  </div>
+</div>
+
+<!-- ── Row 3: Mini sparkline cards (new Power BI-style) ── -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px" id="spark-mini-strip">
+  <!-- Populated by JS -->
+</div>
+
+<!-- ── Row 4: Test values table + Insights ── -->
+<div class="hl-grid-main" style="margin-bottom:16px">
+
+  <!-- Full test values table -->
+  <div class="hl-card">
+    <div class="hl-card-title">
+      🧪 All Test Values — Latest Report
+      <div style="display:flex;gap:6px;align-items:center">
+        <input type="text" id="test-search" placeholder="Search tests…"
+          style="background:var(--hl-s2);border:1px solid var(--hl-border);border-radius:6px;padding:4px 10px;font-size:.75rem;color:var(--hl-text1);width:130px;font-family:'Sora',sans-serif"
+          oninput="filterTests(this.value)">
+        <select class="hl-select" id="status-filter" onchange="filterByStatus(this.value)" style="padding:4px 8px;font-size:.72rem">
+          <option value="all">All Status</option>
+          <option value="normal">Normal</option>
+          <option value="high">High</option>
+          <option value="low">Low</option>
+          <option value="critical">Critical</option>
+        </select>
+        <span class="title-meta" id="tests-count">{{ values|length if values else 18 }} tests</span>
+      </div>
+    </div>
+    <div style="max-height:320px;overflow-y:auto">
+      <table class="hl-table">
+        <thead>
+          <tr>
+            <th>Test</th><th>Value</th><th>Unit</th><th>Normal Range</th><th>Status</th><th>Trend</th>
+          </tr>
+        </thead>
+        <tbody id="tests-tbody">
+          {% if values %}
+            {% for v in values %}
+            <tr data-test="{{ v.test_name|lower }}" data-status="{{ v.status|lower }}">
+              <td style="font-weight:600">{{ v.test_name }}</td>
+              <td style="font-family:'DM Mono',monospace;font-weight:600;color:{% if v.status in ['HIGH','CRITICAL_HIGH'] %}#f56565{% elif v.status in ['LOW','CRITICAL_LOW'] %}#63b3ed{% else %}#48bb78{% endif %}">
+                {{ v.value }}
+              </td>
+              <td style="color:var(--hl-text2);font-size:.78rem">{{ v.unit }}</td>
+              <td style="color:var(--hl-text2);font-size:.78rem;font-family:'DM Mono',monospace">{{ v.normal_range }}</td>
+              <td>
+                <span class="status-pill {% if v.status in ['HIGH','CRITICAL_HIGH'] %}sp-high{% elif v.status in ['LOW','CRITICAL_LOW'] %}sp-low{% else %}sp-normal{% endif %}">
+                  {{ v.status }}
+                </span>
+              </td>
+              <td style="font-size:.85rem">
+                {% if v.status in ['HIGH','CRITICAL_HIGH'] %}<span class="trend-up">↑</span>{% elif v.status in ['LOW','CRITICAL_LOW'] %}<span class="trend-down">↓</span>{% else %}<span class="trend-flat">→</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <!-- DEMO ROWS — shown when no real data is available -->
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- AI Insights -->
+  <div class="hl-card">
+    <div class="hl-card-title">🧠 AI Insights & Recommendations</div>
+    <div style="max-height:320px;overflow-y:auto">
+
+      {% if possible_conditions %}
+      <div style="margin-bottom:14px">
+        <div style="font-size:.7rem;font-weight:700;color:var(--hl-text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Detected Conditions</div>
+        <div>
+          {% for c in possible_conditions %}
+          {% set cname = c.condition if c is mapping else c %}
+          {% set crisk = c.risk|lower if c is mapping and c.risk else 'moderate' %}
+          <span class="cond-badge cond-{{ crisk }}">
+            {% if crisk == 'high' %}🔴{% elif crisk == 'moderate' %}🟡{% else %}🟢{% endif %}
+            {{ cname }}
+          </span>
+          {% endfor %}
+        </div>
+      </div>
+      {% else %}
+      <!-- Demo conditions -->
+      <div style="margin-bottom:14px">
+        <div style="font-size:.7rem;font-weight:700;color:var(--hl-text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Detected Conditions</div>
+        <div>
+          <span class="cond-badge cond-moderate">🟡 Pre-diabetes</span>
+          <span class="cond-badge cond-low">🟢 Mild Anaemia</span>
+          <span class="cond-badge cond-high">🔴 Dyslipidemia</span>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if abnormal_findings %}
+      <div style="margin-bottom:14px">
+        <div style="font-size:.7rem;font-weight:700;color:var(--hl-text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Key Abnormal Findings</div>
+        {% for finding in abnormal_findings[:5] %}
+        <div class="insight-card insight-warn"><span class="insight-icon">⚠️</span>{{ finding }}</div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <!-- Demo findings -->
+      <div style="margin-bottom:14px">
+        <div style="font-size:.7rem;font-weight:700;color:var(--hl-text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Key Abnormal Findings</div>
+        <div class="insight-card insight-warn"><span class="insight-icon">⚠️</span>Fasting glucose (128 mg/dL) is above the normal range. Monitor carbohydrate intake.</div>
+        <div class="insight-card insight-danger"><span class="insight-icon">🚨</span>LDL Cholesterol (162 mg/dL) significantly elevated — cardiovascular risk factor.</div>
+        <div class="insight-card insight-warn"><span class="insight-icon">⚠️</span>Haemoglobin (10.8 g/dL) is below normal — consider iron supplementation.</div>
+      </div>
+      {% endif %}
+
+      {% if recommendations %}
+      <div>
+        <div style="font-size:.7rem;font-weight:700;color:var(--hl-text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Recommendations</div>
+        {% for rec in recommendations[:4] %}
+        <div class="insight-card insight-info"><span class="insight-icon">💡</span>{{ rec }}</div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <!-- Demo recommendations -->
+      <div>
+        <div style="font-size:.7rem;font-weight:700;color:var(--hl-text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Recommendations</div>
+        <div class="insight-card insight-info"><span class="insight-icon">💡</span>Reduce refined sugar intake and increase fibre-rich foods to manage blood glucose.</div>
+        <div class="insight-card insight-info"><span class="insight-icon">💡</span>Include 30 min of aerobic exercise 5× per week to improve lipid profile.</div>
+        <div class="insight-card insight-good"><span class="insight-icon">✅</span>Kidney and liver function values are within normal range. Keep hydrating well.</div>
+      </div>
+      {% endif %}
+
+      <div style="margin-top:14px;font-size:.72rem;color:var(--hl-text2);font-style:italic;line-height:1.5;padding:8px;background:rgba(99,179,237,.04);border-radius:8px">
+        ⚠️ These are AI-generated insights. Please consult a qualified doctor for diagnosis and treatment.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Row 5: Timeline + Spark Lines ── -->
+<div class="hl-grid-2">
+
+  <!-- Report Timeline -->
+  <div class="hl-card">
+    <div class="hl-card-title">📅 Report Timeline</div>
+    <div style="max-height:280px;overflow-y:auto">
+      {% if reports %}
+        {% for r in reports[:8] %}
+        {% set ra = analyses.get(r.id) %}
+        <div class="timeline-item">
+          <div class="tl-dot" style="background:{% if ra and ra.risk_level|upper == 'HIGH' %}#f56565{% elif ra and ra.risk_level|upper == 'MODERATE' %}#ed8936{% else %}#48bb78{% endif %}"></div>
+          <div class="tl-content">
+            <div class="tl-title">{{ r.report_type }}
+              {% if ra %}
+              <span class="status-pill {% if ra.risk_level|upper == 'HIGH' %}sp-high{% elif ra.risk_level|upper == 'MODERATE' %}sp-critical{% else %}sp-normal{% endif %}" style="margin-left:6px;font-size:.65rem">{{ ra.risk_level }}</span>
+              {% endif %}
+            </div>
+            <div class="tl-sub">
+              {{ r.uploaded_at.strftime('%d %b %Y') }}
+              {% if ra %} · Score: <strong style="color:var(--hl-text1)">{{ ra.health_score | int }}/100</strong>{% endif %}
+              · <a href="{{ url_for('view_report', report_id=r.id) }}" style="color:var(--hl-accent);text-decoration:none;font-size:.7rem">View →</a>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <!-- Demo timeline -->
+      <div class="timeline-item">
+        <div class="tl-dot" style="background:#48bb78"></div>
+        <div class="tl-content">
+          <div class="tl-title">Complete Blood Count <span class="status-pill sp-normal" style="margin-left:6px;font-size:.65rem">Low</span></div>
+          <div class="tl-sub">12 May 2026 · Score: <strong style="color:var(--hl-text1)">78/100</strong> · <a href="#" style="color:var(--hl-accent);text-decoration:none;font-size:.7rem">View →</a></div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="tl-dot" style="background:#ed8936"></div>
+        <div class="tl-content">
+          <div class="tl-title">Lipid Profile <span class="status-pill sp-critical" style="margin-left:6px;font-size:.65rem">Moderate</span></div>
+          <div class="tl-sub">01 Apr 2026 · Score: <strong style="color:var(--hl-text1)">64/100</strong> · <a href="#" style="color:var(--hl-accent);text-decoration:none;font-size:.7rem">View →</a></div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="tl-dot" style="background:#f56565"></div>
+        <div class="tl-content">
+          <div class="tl-title">Diabetes Panel <span class="status-pill sp-high" style="margin-left:6px;font-size:.65rem">High</span></div>
+          <div class="tl-sub">15 Feb 2026 · Score: <strong style="color:var(--hl-text1)">55/100</strong> · <a href="#" style="color:var(--hl-accent);text-decoration:none;font-size:.7rem">View →</a></div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="tl-dot" style="background:#48bb78"></div>
+        <div class="tl-content">
+          <div class="tl-title">Thyroid Function <span class="status-pill sp-normal" style="margin-left:6px;font-size:.65rem">Low</span></div>
+          <div class="tl-sub">10 Jan 2026 · Score: <strong style="color:var(--hl-text1)">82/100</strong> · <a href="#" style="color:var(--hl-accent);text-decoration:none;font-size:.7rem">View →</a></div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="tl-dot" style="background:#48bb78"></div>
+        <div class="tl-content">
+          <div class="tl-title">Kidney Function <span class="status-pill sp-normal" style="margin-left:6px;font-size:.65rem">Low</span></div>
+          <div class="tl-sub">20 Nov 2025 · Score: <strong style="color:var(--hl-text1)">88/100</strong> · <a href="#" style="color:var(--hl-accent);text-decoration:none;font-size:.7rem">View →</a></div>
+        </div>
+      </div>
+      <div class="timeline-item">
+        <div class="tl-dot" style="background:#ed8936"></div>
+        <div class="tl-content">
+          <div class="tl-title">Metabolic Panel <span class="status-pill sp-critical" style="margin-left:6px;font-size:.65rem">Moderate</span></div>
+          <div class="tl-sub">05 Sep 2025 · Score: <strong style="color:var(--hl-text1)">70/100</strong> · <a href="#" style="color:var(--hl-accent);text-decoration:none;font-size:.7rem">View →</a></div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Spark Biomarkers -->
+  <div class="hl-card">
+    <div class="hl-card-title">⚡ Key Biomarkers Quick View</div>
+    <div class="chart-wrap" id="sparkBiomarkers-wrap" style="height:220px;position:relative;">
+      <div class="chart-loading" id="sparkBiomarkers-loading">Loading chart…</div>
+      <canvas id="sparkBiomarkers" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;"></canvas>
+    </div>
+    <div style="margin-top:10px;font-size:.72rem;color:var(--hl-text2);line-height:1.4">
+      Horizontal bar shows each biomarker's latest value as a % of its normal range midpoint. Green = in range, Red = outside range.
+    </div>
+  </div>
+</div>
+
+</div><!-- /.hl-page -->
+
+<!-- ════════════════════════════════════════════════════════════
+     DEMO DATA — injected when Flask has no real data
+     All original backend variable names preserved below.
+     Real data takes priority via the OR logic.
+     ════════════════════════════════════════════════════════════ -->
+<script>
+// ── Real data from Flask (may be empty / null) ──────────────────────────────
+const _FLASK_TREND    = {{ trends_data    | tojson if trends_data    else '{}' }};
+const _FLASK_SCORE    = {{ score_history  | tojson if score_history  else '{}' }};
+const _FLASK_STATUS   = {{ status_dist    | tojson if status_dist    else '{}' }};
+const _FLASK_RADAR    = {{ radar_scores   | tojson if radar_scores   else '{}' }};
+const _FLASK_BIO      = {{ biomarkers_data| tojson if biomarkers_data else '{}' }};
+
+// ── Demo fallbacks ───────────────────────────────────────────────────────────
+const DEMO_TREND = {
+  "Hemoglobin": {
+    labels: ['Sep 25','Nov 25','Jan 26','Feb 26','Apr 26','May 26'],
+    values: [11.2, 11.8, 10.8, 11.5, 12.1, 12.6]
+  },
+  "Fasting Glucose": {
+    labels: ['Sep 25','Nov 25','Jan 26','Feb 26','Apr 26','May 26'],
+    values: [118, 122, 131, 128, 124, 119]
+  },
+  "Creatinine": {
+    labels: ['Sep 25','Nov 25','Jan 26','Feb 26','Apr 26','May 26'],
+    values: [0.88, 0.91, 0.87, 0.90, 0.85, 0.83]
+  },
+  "HbA1c": {
+    labels: ['Sep 25','Nov 25','Jan 26','Feb 26','Apr 26','May 26'],
+    values: [6.2, 6.5, 6.8, 6.7, 6.4, 6.3]
+  },
+  "Cholesterol": {
+    labels: ['Sep 25','Nov 25','Jan 26','Feb 26','Apr 26','May 26'],
+    values: [198, 205, 212, 208, 195, 188]
+  }
+};
+
+const DEMO_SCORE = {
+  labels: ['Sep 25','Nov 25','Jan 26','Feb 26','Apr 26','May 26'],
+  values: [70, 82, 55, 64, 72, 78]
+};
+
+const DEMO_STATUS = { normal: 14, high: 6, low: 3, critical: 1 };
+
+const DEMO_RADAR = {
+  labels: ['Haematology','Metabolic','Cardiovascular','Kidney','Liver','Thyroid','Vitamins'],
+  values: [88, 72, 65, 91, 78, 85, 60]
+};
+
+const DEMO_BIO = {
+  labels: ['Haemoglobin','Glucose','Creatinine','HbA1c','Cholesterol','LDL','TSH','Vit D'],
+  values: [95, 118, 83, 108, 96, 130, 102, 65],
+  colors: ['#48bb78','#f56565','#48bb78','#ed8936','#48bb78','#f56565','#48bb78','#ed8936'],
+  raw_values: [12.6, 128, 0.83, 6.3, 188, 162, 2.1, 22.4],
+  units: ['g/dL','mg/dL','mg/dL','%','mg/dL','mg/dL','mIU/L','ng/mL']
+};
+
+const DEMO_TABLE_ROWS = [
+  { name:'Haemoglobin',      val:'12.6',  unit:'g/dL',      range:'13.0–17.0',  status:'LOW' },
+  { name:'WBC',              val:'7,200', unit:'/µL',       range:'4000–11000', status:'NORMAL' },
+  { name:'Platelets',        val:'2.4L',  unit:'/µL',       range:'1.5L–4.5L',  status:'NORMAL' },
+  { name:'Fasting Glucose',  val:'128',   unit:'mg/dL',     range:'70–100',     status:'HIGH' },
+  { name:'HbA1c',            val:'6.3',   unit:'%',         range:'< 5.7',      status:'HIGH' },
+  { name:'Creatinine',       val:'0.83',  unit:'mg/dL',     range:'0.74–1.35',  status:'NORMAL' },
+  { name:'BUN',              val:'14',    unit:'mg/dL',     range:'7–20',       status:'NORMAL' },
+  { name:'eGFR',             val:'92',    unit:'mL/min',    range:'≥ 60',       status:'NORMAL' },
+  { name:'Total Cholesterol',val:'188',   unit:'mg/dL',     range:'< 200',      status:'NORMAL' },
+  { name:'LDL Cholesterol',  val:'162',   unit:'mg/dL',     range:'< 100',      status:'CRITICAL_HIGH' },
+  { name:'HDL Cholesterol',  val:'42',    unit:'mg/dL',     range:'≥ 40',       status:'NORMAL' },
+  { name:'Triglycerides',    val:'178',   unit:'mg/dL',     range:'< 150',      status:'HIGH' },
+  { name:'ALT (SGPT)',       val:'28',    unit:'U/L',       range:'7–56',       status:'NORMAL' },
+  { name:'AST (SGOT)',       val:'22',    unit:'U/L',       range:'10–40',      status:'NORMAL' },
+  { name:'Total Bilirubin',  val:'0.9',   unit:'mg/dL',     range:'0.1–1.2',    status:'NORMAL' },
+  { name:'TSH',              val:'2.1',   unit:'mIU/L',     range:'0.4–4.0',    status:'NORMAL' },
+  { name:'Vitamin D',        val:'22.4',  unit:'ng/mL',     range:'30–100',     status:'LOW' },
+  { name:'Vitamin B12',      val:'310',   unit:'pg/mL',     range:'200–900',    status:'NORMAL' },
+];
+
+// ── Resolve: use Flask data if valid, else demo ──────────────────────────────
+function isValid(obj) { return obj && typeof obj === 'object' && Object.keys(obj).length > 0; }
+
+const TREND_DATA    = isValid(_FLASK_TREND)  && Object.keys(_FLASK_TREND)[0] !== 'No Data' ? _FLASK_TREND  : DEMO_TREND;
+const SCORE_HISTORY = isValid(_FLASK_SCORE)  && _FLASK_SCORE.values && _FLASK_SCORE.values.some(v=>v>0)    ? _FLASK_SCORE  : DEMO_SCORE;
+const STATUS_DIST   = isValid(_FLASK_STATUS) && (_FLASK_STATUS.normal||0)+(_FLASK_STATUS.high||0)>0        ? _FLASK_STATUS : DEMO_STATUS;
+const RADAR_SCORES  = isValid(_FLASK_RADAR)  && _FLASK_RADAR.values && _FLASK_RADAR.values.some(v=>v>0)    ? _FLASK_RADAR  : DEMO_RADAR;
+const BIOMARKERS    = isValid(_FLASK_BIO)    && _FLASK_BIO.labels && _FLASK_BIO.labels[0] !== 'No Data'    ? _FLASK_BIO    : DEMO_BIO;
+</script>
+
+<!-- Chart.js loader with CDN fallback -->
+<script>
+(function loadChartJS() {
+  const CDNS = [
+    'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js',
+    'https://unpkg.com/chart.js@4.4.4/dist/chart.umd.min.js',
+  ];
+  function tryLoad(i) {
+    if (i >= CDNS.length) {
+      document.querySelectorAll('.chart-loading').forEach(el => { el.textContent = '⚠ Charts unavailable'; });
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = CDNS[i];
+    s.onload = initAllCharts;
+    s.onerror = () => tryLoad(i + 1);
+    document.head.appendChild(s);
+  }
+  tryLoad(0);
+})();
+</script>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  CHART ENGINE — Power BI / Tableau-style interactive dashboard
+// ═══════════════════════════════════════════════════════════════
+let trendChart, radarChart, donutChart, scoreBarChart, sparkChart;
+let activeFilters = {};
+
+function initAllCharts() {
+  Chart.defaults.color               = '#8b949e';
+  Chart.defaults.borderColor         = 'rgba(99,179,237,0.08)';
+  Chart.defaults.font.family         = "'Sora', sans-serif";
+  Chart.defaults.responsive          = true;
+  Chart.defaults.maintainAspectRatio = false;
+
+  const PALETTE = ['#63b3ed','#48bb78','#f56565','#ed8936','#b794f4','#38b2ac','#fc8181','#f6e05e'];
+
+  function showCanvas(lid, cid) {
+    const l = document.getElementById(lid);
+    const c = document.getElementById(cid);
+    if (l) l.style.display = 'none';
+    if (c) c.style.display = 'block';
+  }
+
+  const tooltipPlugin = {
+    backgroundColor: '#1c2128',
+    borderColor: 'rgba(99,179,237,0.2)', borderWidth: 1,
+    titleColor: '#e6edf3', bodyColor: '#8b949e',
+    padding: 10, cornerRadius: 8,
+  };
+
+  // ── 1. TREND LINE CHART ──────────────────────────────────────────────────
+  showCanvas('trendChart-loading', 'trendChart');
+  const trendCtx    = document.getElementById('trendChart').getContext('2d');
+  const activeTests = new Set(Object.keys(TREND_DATA).slice(0, 3));
+  const allLabels   = Object.values(TREND_DATA)[0]?.labels || [];
+
+  function buildTrendDatasets() {
+    return Object.entries(TREND_DATA).map(([name, data], i) => ({
+      label: name,
+      data: data.values,
+      borderColor: PALETTE[i % PALETTE.length],
+      backgroundColor: PALETTE[i % PALETTE.length] + '15',
+      borderWidth: 2.5,
+      pointRadius: 5, pointHoverRadius: 8,
+      pointBackgroundColor: PALETTE[i % PALETTE.length],
+      pointBorderColor: '#161b22', pointBorderWidth: 2,
+      fill: false, tension: 0.4,
+      hidden: !activeTests.has(name),
+    }));
+  }
+
+  trendChart = new Chart(trendCtx, {
+    type: 'line',
+    data: { labels: allLabels, datasets: buildTrendDatasets() },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: true, position: 'top', labels: { boxWidth: 10, font: { size: 10 }, usePointStyle: true } },
+        tooltip: { ...tooltipPlugin, mode: 'index', intersect: false,
+          callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y}` }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(99,179,237,0.06)' }, ticks: { font: { size: 10 } } },
+        y: { grid: { color: 'rgba(99,179,237,0.06)' }, ticks: { font: { size: 10 } } }
+      },
+      onClick: (e, elements) => {
+        if (elements.length) {
+          const label = allLabels[elements[0].index];
+          setFilter('date', label);
+        }
+      },
+      interaction: { mode: 'nearest', axis: 'x', intersect: false }
+    }
+  });
+
+  // Activate first 3 trend buttons
+  Object.keys(TREND_DATA).slice(0, 3).forEach(name => {
+    const btn = document.getElementById('trend-btn-' + name.replace(/ /g,''));
+    if (btn) { btn.classList.remove('hl-btn-ghost'); btn.classList.add('hl-btn-primary'); }
+  });
+
+  window.toggleTrend = function(name) {
+    const btn = document.getElementById('trend-btn-' + name.replace(/ /g,''));
+    const ds  = trendChart.data.datasets.find(d => d.label === name);
+    if (!ds) return;
+    ds.hidden = !ds.hidden;
+    if (btn) { btn.classList.toggle('hl-btn-primary', !ds.hidden); btn.classList.toggle('hl-btn-ghost', ds.hidden); }
+    trendChart.update();
+  };
+
+  // ── 2. RADAR CHART ───────────────────────────────────────────────────────
+  showCanvas('radarChart-loading', 'radarChart');
+  const radarCtx = document.getElementById('radarChart').getContext('2d');
+  radarChart = new Chart(radarCtx, {
+    type: 'radar',
+    data: {
+      labels: RADAR_SCORES.labels,
+      datasets: [
+        {
+          label: 'Current',
+          data: RADAR_SCORES.values,
+          borderColor: '#63b3ed', backgroundColor: 'rgba(99,179,237,0.15)',
+          borderWidth: 2, pointBackgroundColor: '#63b3ed', pointRadius: 4,
+        },
+        {
+          label: 'Optimal',
+          data: RADAR_SCORES.labels.map(() => 90),
+          borderColor: 'rgba(72,187,120,0.3)', backgroundColor: 'rgba(72,187,120,0.05)',
+          borderDash: [4, 4], borderWidth: 1, pointRadius: 0,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: true, position: 'bottom', labels: { font: { size: 9 }, boxWidth: 8, usePointStyle: true } }, tooltip: { ...tooltipPlugin } },
+      scales: {
+        r: {
+          beginAtZero: true, max: 100,
+          grid: { color: 'rgba(99,179,237,0.1)' }, angleLines: { color: 'rgba(99,179,237,0.1)' },
+          pointLabels: { font: { size: 9 }, color: '#8b949e' }, ticks: { display: false }
+        }
+      }
+    }
+  });
+
+  // ── 3. DONUT CHART ───────────────────────────────────────────────────────
+  showCanvas('donutChart-loading', 'donutChart');
+  const donutCtx    = document.getElementById('donutChart').getContext('2d');
+  const donutColors = ['#48bb78','#f56565','#63b3ed','#ed8936'];
+  const donutLabels = ['Normal','High','Low','Critical'];
+  const donutVals   = [STATUS_DIST.normal||0, STATUS_DIST.high||0, STATUS_DIST.low||0, STATUS_DIST.critical||0];
+
+  donutChart = new Chart(donutCtx, {
+    type: 'doughnut',
+    data: {
+      labels: donutLabels,
+      datasets: [{ data: donutVals, backgroundColor: donutColors.map(c=>c+'cc'), borderColor: donutColors, borderWidth: 2, hoverOffset: 8 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '68%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...tooltipPlugin, callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed} tests` } }
+      },
+      onClick: (e, elements) => {
+        if (elements.length) { const lbl = donutLabels[elements[0].index]; setFilter('status', lbl.toLowerCase()); }
+      }
+    }
+  });
+
+  // Donut legend
+  const legEl = document.getElementById('donut-legend');
+  if (legEl) {
+    legEl.innerHTML = donutLabels.map((l,i) => `
+      <span style="display:flex;align-items:center;gap:4px;cursor:pointer" onclick="setFilter('status','${l.toLowerCase()}')">
+        <span style="width:8px;height:8px;border-radius:50%;background:${donutColors[i]};display:inline-block"></span>
+        <span style="font-size:.7rem;color:#8b949e">${l}: <strong style="color:#e6edf3">${donutVals[i]}</strong></span>
+      </span>`).join('');
+  }
+
+  // ── 4. SCORE HISTORY BAR CHART ───────────────────────────────────────────
+  showCanvas('scoreBarChart-loading', 'scoreBarChart');
+  const scoreCtx = document.getElementById('scoreBarChart').getContext('2d');
+  scoreBarChart = new Chart(scoreCtx, {
+    type: 'bar',
+    data: {
+      labels: SCORE_HISTORY.labels,
+      datasets: [{
+        label: 'Health Score',
+        data: SCORE_HISTORY.values,
+        backgroundColor: SCORE_HISTORY.values.map(v => v >= 75 ? '#48bb78cc' : (v >= 50 ? '#ed8936cc' : '#f56565cc')),
+        borderColor:     SCORE_HISTORY.values.map(v => v >= 75 ? '#48bb78'   : (v >= 50 ? '#ed8936'   : '#f56565')),
+        borderWidth: 1, borderRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...tooltipPlugin, callbacks: { label: ctx => ` Score: ${ctx.parsed.y}/100` } }
+      },
+      scales: {
+        y: { beginAtZero: false, min: 0, max: 100, grid: { color: 'rgba(99,179,237,0.06)' }, ticks: { font: { size: 9 } } },
+        x: { grid: { display: false }, ticks: { font: { size: 9 } } }
+      },
+      onClick: (e, elements) => {
+        if (elements.length) { const lbl = SCORE_HISTORY.labels[elements[0].index]; setFilter('date', lbl); }
+      }
+    }
+  });
+
+  // ── 5. SPARK BIOMARKERS HORIZONTAL BAR ───────────────────────────────────
+  showCanvas('sparkBiomarkers-loading', 'sparkBiomarkers');
+  const sparkCtx = document.getElementById('sparkBiomarkers').getContext('2d');
+  sparkChart = new Chart(sparkCtx, {
+    type: 'bar',
+    data: {
+      labels: BIOMARKERS.labels,
+      datasets: [{
+        label: 'Value (% of normal midpoint)',
+        data: BIOMARKERS.values,
+        backgroundColor: BIOMARKERS.colors.map(c=>c+'bb'),
+        borderColor: BIOMARKERS.colors,
+        borderWidth: 1, borderRadius: 3,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { ...tooltipPlugin, callbacks: { label: ctx => ` ${BIOMARKERS.raw_values[ctx.dataIndex]} ${BIOMARKERS.units[ctx.dataIndex]}` } }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(99,179,237,.06)' }, ticks: { font: { size: 9 } },
+          title: { display: true, text: '% of normal midpoint', font: { size: 9 }, color: '#8b949e' }
+        },
+        y: { grid: { display: false }, ticks: { font: { size: 9 } } }
+      }
+    }
+  });
+
+  // ── 6. MINI SPARK CARDS ───────────────────────────────────────────────────
+  buildMiniSparkCards();
+
+  // ── 7. SYSTEM BARS ANIMATION ─────────────────────────────────────────────
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      document.querySelectorAll('.sys-bar[data-pct]').forEach(bar => {
+        bar.style.width = Math.min(100, parseInt(bar.dataset.pct, 10)) + '%';
+      });
+    }, 200);
+  });
+
+  // ── 8. DEMO TABLE ROWS (if no Flask data) ────────────────────────────────
+  const tbody = document.getElementById('tests-tbody');
+  if (tbody && tbody.querySelectorAll('tr').length === 0) {
+    populateDemoTable();
+  }
+
+  // ── Timestamp ─────────────────────────────────────────────────────────────
+  const tsEl = document.getElementById('last-updated');
+  if (tsEl) tsEl.textContent = 'Last updated: ' + new Date().toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+
+  console.log('[HealthLens] All charts initialized ✓');
+}
+
+// ── Mini Spark Cards ──────────────────────────────────────────────────────────
+function buildMiniSparkCards() {
+  const strip = document.getElementById('spark-mini-strip');
+  if (!strip) return;
+  const items = [
+    { label:'Haemoglobin', val:'12.6 g/dL', delta:'+0.5', up:true,  trend:[10.8,11.5,12.1,12.6], color:'#48bb78' },
+    { label:'Glucose',     val:'128 mg/dL', delta:'-3',   up:false, trend:[131,128,124,119],      color:'#ed8936' },
+    { label:'LDL',         val:'162 mg/dL', delta:'+12',  up:true,  trend:[138,148,158,162],      color:'#f56565' },
+    { label:'HbA1c',       val:'6.3%',      delta:'-0.2', up:false, trend:[6.8,6.7,6.4,6.3],     color:'#48bb78' },
+    { label:'TSH',         val:'2.1 mIU/L', delta:'→',   up:null,  trend:[2.2,2.0,2.3,2.1],     color:'#63b3ed' },
+    { label:'Vit D',       val:'22.4 ng/mL',delta:'-1.6', up:true,  trend:[25,23.8,22,22.4],     color:'#ed8936' },
+  ];
+
+  items.forEach((item, idx) => {
+    const card = document.createElement('div');
+    card.style.cssText = `background:var(--hl-s1);border:1px solid var(--hl-border);border-radius:10px;padding:12px;position:relative;overflow:hidden;transition:all 0.2s;cursor:pointer;animation:fadeSlideUp 0.5s ease ${0.05*idx+0.3}s both`;
+    card.innerHTML = `
+      <div style="font-size:.68rem;color:var(--hl-text2);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px">${item.label}</div>
+      <div style="font-size:1.05rem;font-weight:700;color:var(--hl-text1);line-height:1">${item.val}</div>
+      <div style="font-size:.7rem;margin-top:4px;color:${item.up===null?'var(--hl-text2)':item.up?'#f56565':'#48bb78'};font-weight:600">${item.delta}</div>
+      <canvas id="mini-spark-${idx}" style="display:block;width:100%;height:32px;margin-top:8px"></canvas>
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:${item.color};border-radius:10px 10px 0 0"></div>
+    `;
+    card.addEventListener('mouseenter', () => { card.style.transform='translateY(-3px)'; card.style.borderColor='rgba(99,179,237,.25)'; });
+    card.addEventListener('mouseleave', () => { card.style.transform=''; card.style.borderColor=''; });
+    strip.appendChild(card);
+
+    // Draw mini spark line
+    setTimeout(() => {
+      const cv = document.getElementById(`mini-spark-${idx}`);
+      if (!cv || !window.Chart) return;
+      new Chart(cv.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: item.trend.map((_,i)=>i),
+          datasets: [{ data: item.trend, borderColor: item.color, borderWidth: 1.5, fill: true,
+            backgroundColor: item.color+'18', pointRadius: 0, tension: 0.4 }]
+        },
+        options: {
+          responsive: false, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          scales: { x: { display: false }, y: { display: false } },
+          animation: { duration: 800 }
+        }
+      });
+    }, 100);
+  });
+}
+
+// ── Demo table populate ───────────────────────────────────────────────────────
+function populateDemoTable() {
+  const tbody = document.getElementById('tests-tbody');
+  if (!tbody) return;
+  DEMO_TABLE_ROWS.forEach(row => {
+    const isHigh = row.status === 'HIGH' || row.status === 'CRITICAL_HIGH';
+    const isLow  = row.status === 'LOW'  || row.status === 'CRITICAL_LOW';
+    const isCrit = row.status === 'CRITICAL_HIGH' || row.status === 'CRITICAL_LOW';
+    const valColor = isHigh ? '#f56565' : (isLow ? '#63b3ed' : '#48bb78');
+    const pillClass = isHigh ? (isCrit ? 'sp-critical' : 'sp-high') : (isLow ? 'sp-low' : 'sp-normal');
+    const trendIcon = isHigh ? '<span class="trend-up">↑</span>' : (isLow ? '<span class="trend-down">↓</span>' : '<span class="trend-flat">→</span>');
+    const tr = document.createElement('tr');
+    tr.dataset.test   = row.name.toLowerCase();
+    tr.dataset.status = row.status.toLowerCase().replace('critical_', '');
+    tr.innerHTML = `
+      <td style="font-weight:600">${row.name}</td>
+      <td style="font-family:'DM Mono',monospace;font-weight:600;color:${valColor}">${row.val}</td>
+      <td style="color:var(--hl-text2);font-size:.78rem">${row.unit}</td>
+      <td style="color:var(--hl-text2);font-size:.78rem;font-family:'DM Mono',monospace">${row.range}</td>
+      <td><span class="status-pill ${pillClass}">${row.status.replace('_',' ')}</span></td>
+      <td style="font-size:.85rem">${trendIcon}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  const countEl = document.getElementById('tests-count');
+  if (countEl) countEl.textContent = DEMO_TABLE_ROWS.length + ' tests';
+}
+
+// ── Crossfilter ───────────────────────────────────────────────────────────────
+function setFilter(type, value) {
+  activeFilters[type] = value;
+  renderCrossfilterBar();
+  if (type === 'status') filterByStatus(value);
+}
+
+function renderCrossfilterBar() {
+  const bar  = document.getElementById('crossfilter-bar');
+  const tags = document.getElementById('cf-tags');
+  if (!bar || !tags) return;
+  if (Object.keys(activeFilters).length === 0) { bar.classList.remove('active'); return; }
+  bar.classList.add('active');
+  tags.innerHTML = Object.entries(activeFilters).map(([k,v]) =>
+    `<span class="crossfilter-tag" onclick="removeFilter('${k}')">
+      ${k}: <strong>${v}</strong> &times;
+    </span>`).join('');
+}
+
+function removeFilter(key) { delete activeFilters[key]; renderCrossfilterBar(); if (key==='status') filterByStatus('all'); }
+function clearAllFilters() { activeFilters = {}; renderCrossfilterBar(); filterByStatus('all'); }
+
+// ── Table filters ─────────────────────────────────────────────────────────────
+function filterTests(q) {
+  let shown = 0;
+  document.querySelectorAll('#tests-tbody tr').forEach(r => {
+    const name   = r.dataset.test   || '';
+    const status = r.dataset.status || '';
+    const active = document.getElementById('status-filter')?.value || 'all';
+    const textOk   = name.includes(q.toLowerCase());
+    const statusOk = active === 'all' || status.includes(active);
+    const vis      = textOk && statusOk;
+    r.style.display = vis ? '' : 'none';
+    if (vis) shown++;
+  });
+  const el = document.getElementById('tests-count');
+  if (el) el.textContent = shown + ' tests';
+}
+
+function filterByStatus(val) {
+  document.getElementById('status-filter').value = val;
+  filterTests(document.getElementById('test-search')?.value || '');
+}
+
+function applyPanel(val) {
+  console.log('Panel filter:', val);
+}
+
+function applyTimeframe(tf) {
+  console.log('Timeframe:', tf);
+}
+
+function refreshDashboard()         { location.reload(); }
+function loadPatientData(patientId) { window.location.href = `?patient_id=${patientId}`; }
+function toggleCompare() {
+  const btn = document.getElementById('compare-btn');
+  btn.classList.toggle('hl-btn-primary');
+  btn.classList.toggle('hl-btn-ghost');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Patient: {{ patient.full_name }}{% endblock %}
+{% block page_title %}Patient: {{ patient.full_name }}{% endblock %}
+
+{% block sidebar_nav %}
+<a href="/doctor/dashboard" class="nav-item"><span class="nav-icon">🏥</span> All Patients</a>
+{% endblock %}
+
+{% block topbar_actions %}
+<a href="/doctor/dashboard" class="btn btn-outline btn-sm">← Back</a>
+{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:280px 1fr;gap:20px">
+  <!-- Patient Info -->
+  <div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-body" style="text-align:center;padding:28px 20px">
+        <div style="width:64px;height:64px;background:var(--brand);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#fff;margin:0 auto 14px">
+          {{ patient.full_name[0].upper() }}
+        </div>
+        <div style="font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700">{{ patient.full_name }}</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">{{ patient.email }}</div>
+      </div>
+    </div>
+    
+    {% if profile %}
+    <div class="card">
+      <div class="card-header"><div class="card-title">Medical Profile</div></div>
+      <div class="card-body" style="padding:14px">
+        {% for label, val in [
+          ('Age', profile.age),('Gender', profile.gender),('Blood Group', profile.blood_group),
+          ('Existing Diseases', profile.existing_diseases),('Family History', profile.family_history),
+          ('Smoking', profile.smoking),('Alcohol', profile.alcohol),('Exercise', profile.exercise),
+          ('Allergies', profile.allergies),('Medications', profile.current_medications)
+        ] %}
+        {% if val %}
+        <div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px">
+          <span style="color:var(--text-muted);min-width:90px;font-weight:600">{{ label }}</span>
+          <span>{{ val }}</span>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  
+  <!-- Reports -->
+  <div>
+    {% for r in reports %}
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-header">
+        <div>
+          <div class="card-title">{{ r.report_type }} Report — {{ r.uploaded_at[:10] if r.uploaded_at else '' }}</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          {% if r.risk_level %}<span class="badge badge-{{ r.risk_level.lower() }}">{{ r.risk_level }}</span>{% endif %}
+          {% if r.health_score %}<b style="font-size:14px">{{ r.health_score }}/100</b>{% endif %}
+        </div>
+      </div>
+      <div class="card-body">
+        {% if r.summary %}
+        <p style="font-size:13.5px;color:var(--text);line-height:1.6;margin-bottom:14px">{{ r.summary }}</p>
+        {% endif %}
+        
+        <!-- Feedback Form -->
+        <div style="background:var(--surface2);border-radius:10px;padding:14px;border:1px solid var(--border)">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-muted);margin-bottom:10px">🧠 Doctor Feedback</div>
+          <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px">
+            <div>
+              <label class="form-label">Correct Risk Level</label>
+              <select class="form-control" id="risk_{{ r.id }}">
+                <option value="">Keep AI's assessment</option>
+                <option value="Low">Low</option>
+                <option value="Moderate">Moderate</option>
+                <option value="High">High</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Clinical Notes</label>
+            <textarea class="form-control" id="notes_{{ r.id }}" rows="2" placeholder="Add your clinical observations, corrections, or notes..."></textarea>
+          </div>
+          <button class="btn btn-success btn-sm" onclick="saveFeedback({{ r.id }})">✅ Save Feedback</button>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+    
+    {% if not reports %}
+    <div class="card">
+      <div class="card-body" style="text-align:center;padding:40px;color:var(--text-muted)">
+        No reports uploaded yet for this patient.
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function saveFeedback(reportId) {
+  const risk  = document.getElementById('risk_' + reportId).value;
+  const notes = document.getElementById('notes_' + reportId).value;
+  
+  const res = await fetch('/doctor/feedback', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({report_id: reportId, corrected_risk: risk, notes: notes})
+  });
+  const data = await res.json();
+  if (data.success) showToast('Feedback saved! AI learning loop updated.');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,759 @@
+{% extends "base.html" %}
+{% block title %}Medications – Chronexa{% endblock %}
+
+{% block content %}
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --rx-blue    : #4f9cf9;
+  --rx-green   : #3fb950;
+  --rx-amber   : #d29922;
+  --rx-red     : #f85149;
+  --rx-purple  : #a371f7;
+  --rx-cyan    : #39d0d8;
+  --rx-surface : rgba(22,27,34,.95);
+  --rx-surface2: rgba(28,33,42,.98);
+  --rx-border  : rgba(48,54,61,.7);
+  --rx-glow-b  : rgba(79,156,249,.18);
+  --rx-glow-p  : rgba(163,113,247,.18);
+}
+
+/* ── PHARMACY BUTTON SYSTEM ─────────────────────────────── */
+.pharma-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(48,54,61,.5);
+}
+
+.pharma-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 9px;
+  font-size: .74rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all .18s cubic-bezier(.34,1.56,.64,1);
+  border: 1px solid transparent;
+  white-space: nowrap;
+  font-family: 'Sora', sans-serif;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+.pharma-btn::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: rgba(255,255,255,0);
+  transition: background .15s;
+}
+.pharma-btn:hover::after { background: rgba(255,255,255,.06); }
+.pharma-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.pharma-btn:active { transform: translateY(0) scale(.97); }
+
+.btn-1mg     { background: linear-gradient(135deg,#7a1a1a,#c0392b); color:#fff; border-color:rgba(192,57,43,.4); }
+.btn-netmeds { background: linear-gradient(135deg,#1a4a7a,#2471a3); color:#fff; border-color:rgba(36,113,163,.4); }
+.btn-pharmeasy { background: linear-gradient(135deg,#1a5c2e,#27ae60); color:#fff; border-color:rgba(39,174,96,.4); }
+.btn-apollo  { background: linear-gradient(135deg,#5a1a7a,#8e44ad); color:#fff; border-color:rgba(142,68,173,.4); }
+.btn-google  { background: rgba(255,255,255,.07); color:var(--text2); border-color:var(--rx-border); }
+.btn-google:hover { color: var(--text); border-color:rgba(99,179,237,.4); }
+
+.pharma-btn .ph-icon {
+  width: 16px; height: 16px;
+  border-radius: 3px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .65rem; font-weight: 800;
+  flex-shrink: 0;
+}
+.ph-icon-1mg     { background:#c0392b; }
+.ph-icon-netmeds { background:#2471a3; }
+.ph-icon-pharmeasy { background:#27ae60; }
+.ph-icon-apollo  { background:#8e44ad; }
+
+/* ── COPY PRICE BADGE ────────────────────────────────────── */
+.price-fetch-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 7px;
+  background: rgba(72,187,120,.1); border: 1px solid rgba(72,187,120,.25);
+  color: #48bb78; font-size: .71rem; font-weight: 700; cursor: pointer;
+  transition: all .15s; font-family: 'Sora', sans-serif;
+}
+.price-fetch-btn:hover { background: rgba(72,187,120,.2); }
+
+/* ── PHARMACY TOOLTIP ────────────────────────────────────── */
+.pharma-label {
+  font-size: .67rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .09em; color: var(--text2); margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.pharma-label::before {
+  content: '';
+  display: inline-block; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--rx-green);
+  box-shadow: 0 0 6px rgba(63,185,80,.8);
+  animation: pulse-live 2s infinite;
+}
+@keyframes pulse-live {
+  0%,100% { opacity:1; transform:scale(1); }
+  50% { opacity:.4; transform:scale(.7); }
+}
+
+/* ── TAB SYSTEM ─────────────────────────────────────────── */
+.med-tabs {
+  display: flex; gap: 4px; margin-bottom: 22px;
+  background: rgba(22,27,34,.7); padding: 4px;
+  border-radius: 13px; width: fit-content;
+  border: 1px solid var(--rx-border);
+}
+.med-tab {
+  padding: 9px 22px; border-radius: 10px; border: none;
+  background: transparent; color: var(--text2); font-size: .84rem;
+  font-weight: 600; cursor: pointer; transition: all .2s;
+  white-space: nowrap; font-family: 'Sora', sans-serif;
+  display: flex; align-items: center; gap: 7px;
+}
+.med-tab.active {
+  background: var(--surface2); color: var(--text);
+  box-shadow: 0 2px 12px rgba(0,0,0,.4);
+}
+.med-tab:hover:not(.active) { color: var(--text); }
+.tab-badge {
+  background: var(--rx-blue); color: #fff;
+  border-radius: 20px; padding: 1px 7px;
+  font-size: .67rem; font-weight: 800;
+  animation: badge-pulse 2.5s ease-in-out infinite;
+}
+@keyframes badge-pulse {
+  0%,100% { box-shadow:0 0 0 0 rgba(79,156,249,.5); }
+  50% { box-shadow:0 0 0 5px rgba(79,156,249,0); }
+}
+
+.med-panel { display: none; }
+.med-panel.active { display: block; }
+
+/* ── RX CARD ─────────────────────────────────────────────── */
+.rx-card {
+  background: linear-gradient(135deg,#0d1a2e 0%,#0d1117 100%);
+  border: 1px solid rgba(79,156,249,.22);
+  border-radius: 16px; padding: 20px 22px;
+  position: relative; overflow: hidden;
+  transition: transform .2s, box-shadow .2s;
+}
+.rx-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 36px rgba(0,0,0,.45), 0 0 0 1px rgba(79,156,249,.3);
+}
+.rx-card::before {
+  content: ''; position: absolute; top:0; left:0; right:0; height:3px;
+  background: linear-gradient(90deg, #4f9cf9, #a371f7);
+}
+.rx-card.inactive { opacity:.55; border-color:var(--rx-border); }
+.rx-card.inactive::before { background: var(--rx-border); }
+
+/* Shimmer effect on new prescriptions */
+.rx-card.rx-new::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgba(79,156,249,.06) 50%, transparent 60%);
+  background-size: 200% 100%;
+  animation: shimmer 2.5s ease-in-out infinite;
+}
+@keyframes shimmer { 0%,100% { background-position:200% 0; } 50% { background-position:-200% 0; } }
+
+.rx-pill { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:20px; font-size:.72rem; font-weight:700; }
+.rx-active   { background:rgba(63,185,80,.12); color:#3fb950; border:1px solid rgba(63,185,80,.3); }
+.rx-inactive { background:rgba(48,54,61,.5); color:var(--text2); border:1px solid var(--rx-border); }
+.dr-badge    { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; background:rgba(163,113,247,.1); border:1px solid rgba(163,113,247,.25); border-radius:20px; font-size:.7rem; color:#a371f7; font-weight:600; }
+
+/* Detail grid cells */
+.detail-cell {
+  background: rgba(255,255,255,.04); border-radius: 9px; padding: 9px 12px;
+  border: 1px solid rgba(255,255,255,.06);
+}
+.detail-cell-label {
+  font-size: .64rem; color: var(--text2); font-weight: 700;
+  text-transform: uppercase; letter-spacing: .09em; margin-bottom: 3px;
+}
+.detail-cell-val { font-size: .86rem; font-weight: 600; color: var(--text); }
+
+/* ── SELF MED ROW ─────────────────────────────────────────── */
+.self-med-row {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: 16px 0; border-bottom: 1px solid var(--rx-border); gap: 12px;
+  transition: all .15s; position: relative;
+}
+.self-med-row:last-child { border-bottom: none; }
+.self-med-row:hover { margin: 0 -16px; padding: 16px; border-radius: 10px; border-bottom: none; background: rgba(79,156,249,.04); }
+
+/* ── FORM CARD ────────────────────────────────────────────── */
+.form-card { background: var(--surface2); border: 1px solid var(--rx-border); border-radius: 14px; padding: 24px; }
+
+/* ── COMPARE MODAL ────────────────────────────────────────── */
+.cmp-modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.7); backdrop-filter: blur(6px);
+  z-index: 999; align-items: center; justify-content: center;
+}
+.cmp-modal {
+  background: #161b22; border: 1px solid rgba(79,156,249,.3);
+  border-radius: 18px; padding: 28px; max-width: 460px; width: 92%;
+  box-shadow: 0 24px 64px rgba(0,0,0,.6), 0 0 0 1px rgba(79,156,249,.12);
+  animation: modal-in .25s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes modal-in { from { opacity:0; transform:scale(.92) translateY(12px); } to { opacity:1; transform:scale(1) translateY(0); } }
+
+/* ── EMPTY STATE ─────────────────────────────────────────── */
+.empty-state { text-align:center; padding:48px 24px; color:var(--text2); }
+.empty-state .icon { font-size:2.8rem; margin-bottom:12px; animation:float 3s ease-in-out infinite; }
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+
+/* ── PRICE SEARCH PANEL ──────────────────────────────────── */
+.price-search-panel {
+  background: linear-gradient(135deg, rgba(13,26,13,.9), rgba(13,17,23,.9));
+  border: 1px solid rgba(63,185,80,.25);
+  border-radius: 12px; padding: 14px 16px; margin-top: 14px;
+}
+
+/* ── STATS STRIP ─────────────────────────────────────────── */
+.med-stat-strip {
+  display: grid; grid-template-columns: repeat(4,1fr);
+  gap: 12px; margin-bottom: 22px;
+}
+@media(max-width:700px) { .med-stat-strip { grid-template-columns: repeat(2,1fr); } }
+
+.med-stat {
+  background: var(--surface2); border: 1px solid var(--rx-border);
+  border-radius: 12px; padding: 14px 16px; position: relative; overflow: hidden;
+  transition: border-color .18s;
+}
+.med-stat:hover { border-color: rgba(79,156,249,.35); }
+.med-stat::before {
+  content: ''; position: absolute; top:0; left:0; right:0; height:2px;
+}
+.med-stat:nth-child(1)::before { background: linear-gradient(90deg,#3fb950,#48bb78); }
+.med-stat:nth-child(2)::before { background: linear-gradient(90deg,#4f9cf9,#79bfff); }
+.med-stat:nth-child(3)::before { background: linear-gradient(90deg,#a371f7,#c896ff); }
+.med-stat:nth-child(4)::before { background: linear-gradient(90deg,#d29922,#f0b429); }
+
+.ms-label { font-size:.67rem; color:var(--text2); font-weight:700; text-transform:uppercase; letter-spacing:.1em; margin-bottom:6px; }
+.ms-value { font-size:1.7rem; font-weight:800; line-height:1; font-family:'JetBrains Mono',monospace; }
+.ms-sub   { font-size:.71rem; color:var(--text2); margin-top:4px; }
+</style>
+
+<!-- ── Page header ── -->
+<div class="page-header" style="margin-bottom:22px">
+  <div style="display:flex;align-items:center;gap:14px">
+    <div style="width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#1a2e1a,#0d1117);border:1px solid rgba(63,185,80,.35);display:flex;align-items:center;justify-content:center;font-size:1.5rem;box-shadow:0 0 18px rgba(63,185,80,.2)">💊</div>
+    <div>
+      <div class="page-title" style="font-family:'Sora',sans-serif">Medication Manager</div>
+      <div class="page-subtitle">Track medicines · View prescriptions · Buy from trusted Indian pharmacies</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Stats strip ── -->
+<div class="med-stat-strip">
+  <div class="med-stat">
+    <div class="ms-label">Active Meds</div>
+    <div class="ms-value" style="color:#3fb950">{{ medications | selectattr('is_active') | list | length }}</div>
+    <div class="ms-sub">Self-reported</div>
+  </div>
+  <div class="med-stat">
+    <div class="ms-label">Prescribed</div>
+    <div class="ms-value" style="color:#4f9cf9">{{ prescriptions | selectattr('is_active') | list | length }}</div>
+    <div class="ms-sub">By your doctor</div>
+  </div>
+  <div class="med-stat">
+    <div class="ms-label">New Rx</div>
+    <div class="ms-value" style="color:#a371f7">{{ prescriptions | selectattr('is_active') | list | length }}</div>
+    <div class="ms-sub">Unreviewed</div>
+  </div>
+  <div class="med-stat">
+    <div class="ms-label">Total History</div>
+    <div class="ms-value" style="color:#d29922">{{ (medications | length) + (prescriptions | length) }}</div>
+    <div class="ms-sub">All records</div>
+  </div>
+</div>
+
+<!-- ── Tabs ── -->
+<div class="med-tabs">
+  <button class="med-tab active" data-panel="rx">
+    🩺 Doctor Prescribed
+    {% if prescriptions | selectattr('is_active') | list | length > 0 %}
+    <span class="tab-badge">{{ prescriptions | selectattr('is_active') | list | length }}</span>
+    {% endif %}
+  </button>
+  <button class="med-tab" data-panel="self">💊 My Medications</button>
+  <button class="med-tab" data-panel="add">➕ Add Medicine</button>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════
+     PANEL 1 — Doctor Prescribed
+══════════════════════════════════════════════════ -->
+<div class="med-panel active" id="panel-rx">
+
+  {% if prescriptions %}
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:18px">
+    {% for rx in prescriptions %}
+    <div class="rx-card {% if not rx.is_active %}inactive{% endif %} {% if rx.is_active %}rx-new{% endif %}">
+
+      <!-- Header -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">
+        <div>
+          <div style="font-size:1.05rem;font-weight:800;color:var(--text);letter-spacing:-.015em;font-family:'Sora',sans-serif">
+            {{ rx.medicine_name }}
+          </div>
+          <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <span class="rx-pill {% if rx.is_active %}rx-active{% else %}rx-inactive{% endif %}">
+              {% if rx.is_active %}● Active{% else %}◌ Stopped{% endif %}
+            </span>
+            <span class="dr-badge">
+              🩺 {{ rx.doctor.doctor_profile.full_name if rx.doctor.doctor_profile and rx.doctor.doctor_profile.full_name else rx.doctor.username }}
+            </span>
+          </div>
+        </div>
+        <div style="font-size:.72rem;color:var(--text2);text-align:right;flex-shrink:0;font-family:'JetBrains Mono',monospace">
+          {{ rx.prescribed_at.strftime('%d %b %Y') }}
+        </div>
+      </div>
+
+      <!-- Details grid -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+        {% if rx.dosage %}
+        <div class="detail-cell">
+          <div class="detail-cell-label">💊 Dosage</div>
+          <div class="detail-cell-val">{{ rx.dosage }}</div>
+        </div>
+        {% endif %}
+        {% if rx.frequency %}
+        <div class="detail-cell">
+          <div class="detail-cell-label">🕐 Frequency</div>
+          <div class="detail-cell-val">{{ rx.frequency }}</div>
+        </div>
+        {% endif %}
+        {% if rx.duration %}
+        <div class="detail-cell">
+          <div class="detail-cell-label">📅 Duration</div>
+          <div class="detail-cell-val">{{ rx.duration }}</div>
+        </div>
+        {% endif %}
+        {% if rx.reason %}
+        <div class="detail-cell">
+          <div class="detail-cell-label">🎯 Reason</div>
+          <div class="detail-cell-val">{{ rx.reason }}</div>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if rx.instructions %}
+      <div style="background:rgba(79,156,249,.06);border:1px solid rgba(79,156,249,.15);border-radius:9px;padding:10px 13px;margin-bottom:14px">
+        <div style="font-size:.67rem;color:#4f9cf9;font-weight:700;text-transform:uppercase;letter-spacing:.09em;margin-bottom:4px">📋 Instructions</div>
+        <div style="font-size:.83rem;color:var(--text);line-height:1.55">{{ rx.instructions }}</div>
+      </div>
+      {% endif %}
+
+      <!-- ── PHARMACY BUY BUTTONS ─────────────────────── -->
+      <div>
+        <div class="pharma-label">🛒 Buy Online — India's Trusted Pharmacies</div>
+        <div class="pharma-strip">
+          <!-- 1mg deep link -->
+          <a href="https://www.1mg.com/search/all?name={{ rx.medicine_name | urlencode }}"
+             target="_blank" rel="noopener noreferrer" class="pharma-btn btn-1mg" title="Search on 1mg">
+            <span style="font-weight:900;font-size:.75rem">1</span>mg
+          </a>
+
+          <!-- Netmeds deep link -->
+          <a href="https://www.netmeds.com/catalogsearch/result?q={{ rx.medicine_name | urlencode }}"
+             target="_blank" rel="noopener noreferrer" class="pharma-btn btn-netmeds" title="Search on Netmeds">
+            💊 Netmeds
+          </a>
+
+          <!-- PharmEasy deep link -->
+          <a href="https://pharmeasy.in/search/all?name={{ rx.medicine_name | urlencode }}"
+             target="_blank" rel="noopener noreferrer" class="pharma-btn btn-pharmeasy" title="Search on PharmEasy">
+            🌿 PharmEasy
+          </a>
+
+          <!-- Apollo Pharmacy deep link -->
+          <a href="https://www.apollopharmacy.in/search-medicines/{{ rx.medicine_name | urlencode }}"
+             target="_blank" rel="noopener noreferrer" class="pharma-btn btn-apollo" title="Search on Apollo Pharmacy">
+            ⚕️ Apollo
+          </a>
+
+          <!-- Google Shopping fallback -->
+          <a href="https://www.google.com/search?q={{ rx.medicine_name | urlencode }}+price+india+buy+online&tbm=shop"
+             target="_blank" rel="noopener noreferrer" class="pharma-btn btn-google" title="Compare prices on Google">
+            🔍 Compare Prices
+          </a>
+        </div>
+      </div>
+
+      <!-- Action buttons row -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;margin-top:12px;border-top:1px solid rgba(48,54,61,.4)">
+        {% if medications %}
+        <button class="btn btn-ghost btn-sm" onclick="openCompareModal('{{ rx.medicine_name }}')" style="font-size:.75rem">
+          ⚖️ Compare
+        </button>
+        {% else %}
+        <a href="{{ url_for('compare_medicine') }}?drug_a={{ rx.medicine_name | urlencode }}" class="btn btn-ghost btn-sm" style="font-size:.75rem">
+          ⚖️ Compare
+        </a>
+        {% endif %}
+
+        {% if rx.report_id %}
+        <a href="{{ url_for('view_report', report_id=rx.report_id) }}" class="btn btn-ghost btn-sm" style="font-size:.75rem">
+          📋 View Report
+        </a>
+        {% endif %}
+
+        <!-- Copy name button -->
+        <button class="pharma-btn btn-google" style="font-size:.72rem;padding:5px 10px"
+                onclick="copyMedName('{{ rx.medicine_name }}', this)" title="Copy medicine name">
+          📋 Copy Name
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <div class="card">
+    <div class="empty-state">
+      <div class="icon">🩺</div>
+      <div style="font-size:.95rem;font-weight:700;color:var(--text);margin-bottom:6px">No prescriptions yet</div>
+      <div style="font-size:.82rem;line-height:1.6">Your doctor hasn't issued any prescriptions yet.<br>They'll appear here once prescribed — with direct buy links.</div>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+
+
+<!-- ══════════════════════════════════════════════════
+     PANEL 2 — Self-Reported Medications
+══════════════════════════════════════════════════ -->
+<div class="med-panel" id="panel-self">
+  <div class="grid grid-2" style="align-items:start;gap:18px">
+
+    <!-- My meds list -->
+    <div class="card">
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+        <span>My Medications</span>
+        <span style="font-size:.75rem;color:var(--text2);font-family:'JetBrains Mono',monospace">{{ medications | length }} total</span>
+      </div>
+
+      {% if medications %}
+        {% for m in medications %}
+        <div class="self-med-row">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span style="font-weight:800;font-size:.92rem;font-family:'Sora',sans-serif">{{ m.medicine_name }}</span>
+              <span class="rx-pill {% if m.is_active %}rx-active{% else %}rx-inactive{% endif %}" style="font-size:.68rem">
+                {% if m.is_active %}Active{% else %}Stopped{% endif %}
+              </span>
+            </div>
+            <div style="font-size:.78rem;color:var(--text2);margin-top:3px">
+              {% if m.dosage %}{{ m.dosage }}{% endif %}
+              {% if m.dosage and m.frequency %} · {% endif %}
+              {% if m.frequency %}{{ m.frequency }}{% endif %}
+            </div>
+            {% if m.notes %}
+            <div style="font-size:.73rem;color:var(--text2);margin-top:3px;font-style:italic">{{ m.notes }}</div>
+            {% endif %}
+            <div style="font-size:.68rem;color:var(--text2);margin-top:5px;font-family:'JetBrains Mono',monospace">Added {{ m.created_at.strftime('%d %b %Y') }}</div>
+
+            <!-- Quick buy strip per self-med -->
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:9px">
+              <a href="https://www.1mg.com/search/all?name={{ m.medicine_name | urlencode }}"
+                 target="_blank" rel="noopener noreferrer" class="pharma-btn btn-1mg" style="font-size:.68rem;padding:4px 9px">
+                1mg
+              </a>
+              <a href="https://www.netmeds.com/catalogsearch/result?q={{ m.medicine_name | urlencode }}"
+                 target="_blank" rel="noopener noreferrer" class="pharma-btn btn-netmeds" style="font-size:.68rem;padding:4px 9px">
+                Netmeds
+              </a>
+              <a href="https://pharmeasy.in/search/all?name={{ m.medicine_name | urlencode }}"
+                 target="_blank" rel="noopener noreferrer" class="pharma-btn btn-pharmeasy" style="font-size:.68rem;padding:4px 9px">
+                PharmEasy
+              </a>
+              <a href="https://www.apollopharmacy.in/search-medicines/{{ m.medicine_name | urlencode }}"
+                 target="_blank" rel="noopener noreferrer" class="pharma-btn btn-apollo" style="font-size:.68rem;padding:4px 9px">
+                Apollo
+              </a>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex-shrink:0">
+            {% if prescriptions %}
+            <button class="btn btn-ghost btn-sm" style="font-size:.72rem" onclick="openCompareModal('{{ m.medicine_name }}', true)">⚖️ Compare</button>
+            {% else %}
+            <a href="{{ url_for('compare_medicine') }}?drug_a={{ m.medicine_name | urlencode }}" class="btn btn-ghost btn-sm" style="font-size:.72rem">⚖️ Compare</a>
+            {% endif %}
+            <form method="POST" style="margin:0">
+              <input type="hidden" name="action" value="toggle">
+              <input type="hidden" name="med_id" value="{{ m.id }}">
+              <button type="submit" class="btn btn-ghost btn-sm" style="font-size:.72rem">
+                {% if m.is_active %}⏸ Stop{% else %}▶ Resume{% endif %}
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="empty-state">
+        <div class="icon">💊</div>
+        <div style="font-size:.88rem;line-height:1.6">No medications added yet.<br>Use <strong>Add Medicine</strong> to start tracking.</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right column -->
+    <div style="display:flex;flex-direction:column;gap:14px">
+
+      <!-- Tips -->
+      <div class="card" style="background:linear-gradient(135deg,#111827,#0d1117);border:1px solid rgba(163,113,247,.2)">
+        <div class="card-title" style="color:#a371f7">💡 Medication Tips</div>
+        <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px">
+          <li style="font-size:.8rem;color:var(--text2);display:flex;gap:10px;align-items:flex-start"><span style="font-size:.9rem">🕐</span><span>Take medicines at the same time daily — consistency maximizes effectiveness.</span></li>
+          <li style="font-size:.8rem;color:var(--text2);display:flex;gap:10px;align-items:flex-start"><span style="font-size:.9rem">💧</span><span>Swallow tablets with a full glass of water unless directed otherwise.</span></li>
+          <li style="font-size:.8rem;color:var(--text2);display:flex;gap:10px;align-items:flex-start"><span style="font-size:.9rem">🚫</span><span>Never stop prescribed medicines without consulting your doctor first.</span></li>
+          <li style="font-size:.8rem;color:var(--text2);display:flex;gap:10px;align-items:flex-start"><span style="font-size:.9rem">💊</span><span>Store medicines away from heat and moisture — avoid bathrooms.</span></li>
+        </ul>
+      </div>
+
+      <!-- Quick compare widget -->
+      {% if prescriptions and medications %}
+      <div class="card" style="background:linear-gradient(135deg,#0d1a2e,#0d1117);border:1px solid rgba(79,156,249,.2)">
+        <div class="card-title" style="color:#4f9cf9">⚖️ Quick Compare</div>
+        <div style="font-size:.79rem;color:var(--text2);margin-bottom:14px">Compare any two medicines side-by-side with AI clinical analysis.</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div>
+            <label style="font-size:.72rem;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px;display:block">Your Medicine</label>
+            <select class="form-control" id="compare-self" style="font-size:.82rem">
+              {% for m in medications %}<option value="{{ m.medicine_name }}">{{ m.medicine_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label style="font-size:.72rem;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px;display:block">Doctor Prescribed</label>
+            <select class="form-control" id="compare-rx" style="font-size:.82rem">
+              {% for rx in prescriptions %}<option value="{{ rx.medicine_name }}">{{ rx.medicine_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <a href="#" onclick="goCompare(event)" class="btn btn-primary" style="justify-content:center;font-size:.83rem;margin-top:2px">
+            ⚖️ Compare Side-by-Side →
+          </a>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Pharmacy price guide -->
+      <div class="card" style="background:linear-gradient(135deg,#0d1a0d,#0d1117);border:1px solid rgba(63,185,80,.22)">
+        <div class="card-title" style="color:#3fb950">🛒 Pharmacy Price Guide</div>
+        <div style="font-size:.78rem;color:var(--text2);margin-bottom:12px;line-height:1.6">
+          Search any medicine on India's top pharmacy platforms. Click any button on a prescription card — it opens directly to that medicine's search results.
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          {% set platforms = [
+            ('1mg', 'https://www.1mg.com/', 'India\'s #1 — best generic prices', '#c0392b'),
+            ('Netmeds', 'https://www.netmeds.com/', 'Reliance-owned, wide stock', '#2471a3'),
+            ('PharmEasy', 'https://pharmeasy.in/', 'Great discounts + delivery', '#27ae60'),
+            ('Apollo', 'https://www.apollopharmacy.in/', 'Trusted chain, fast delivery', '#8e44ad'),
+          ] %}
+          {% for name, url, desc, color in platforms %}
+          <a href="{{ url }}" target="_blank" rel="noopener noreferrer"
+             style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:rgba(255,255,255,.03);border:1px solid rgba(48,54,61,.5);border-radius:9px;text-decoration:none;transition:.15s"
+             onmouseover="this.style.borderColor='{{ color }}44';this.style.background='rgba(255,255,255,.06)'"
+             onmouseout="this.style.borderColor='rgba(48,54,61,.5)';this.style.background='rgba(255,255,255,.03)'">
+            <span style="width:28px;height:28px;border-radius:6px;background:{{ color }};display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:900;color:#fff;flex-shrink:0">{{ name[0] }}</span>
+            <div>
+              <div style="font-size:.8rem;font-weight:700;color:var(--text)">{{ name }}</div>
+              <div style="font-size:.7rem;color:var(--text2)">{{ desc }}</div>
+            </div>
+            <span style="margin-left:auto;font-size:.7rem;color:var(--text2)">↗</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════
+     PANEL 3 — Add Medicine
+══════════════════════════════════════════════════ -->
+<div class="med-panel" id="panel-add">
+  <div style="max-width:560px">
+    <div class="form-card">
+      <div class="card-title">➕ Add New Medication</div>
+      <div style="font-size:.78rem;color:var(--text2);margin-bottom:20px;line-height:1.6">
+        Track medicines you're currently taking. These are self-reported and visible to your assigned doctor.
+        Doctor prescriptions appear in the <strong style="color:var(--text)">Doctor Prescribed</strong> tab.
+      </div>
+
+      <form method="POST">
+        <input type="hidden" name="action" value="add">
+
+        <div class="form-group">
+          <label class="form-label">Medicine Name <span style="color:var(--rx-red)">*</span></label>
+          <input class="form-control" name="medicine_name" placeholder="e.g. Metformin 500mg" required autocomplete="off"
+                 style="font-family:'Sora',sans-serif;font-weight:600">
+        </div>
+
+        <div class="grid grid-2" style="gap:12px">
+          <div class="form-group">
+            <label class="form-label">Dosage</label>
+            <input class="form-control" name="dosage" placeholder="e.g. 500mg, 10ml">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Frequency</label>
+            <select class="form-control" name="frequency">
+              <option>Once daily</option>
+              <option>Twice daily</option>
+              <option>Three times daily</option>
+              <option>Before meals</option>
+              <option>After meals</option>
+              <option>At bedtime</option>
+              <option>As needed</option>
+              <option>Weekly</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Notes / Special Instructions</label>
+          <textarea class="form-control" name="notes" rows="2" placeholder="e.g. Take with food, avoid grapefruit, store in fridge…"></textarea>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center;margin-top:4px">
+          <button class="btn btn-primary" type="submit" style="font-family:'Sora',sans-serif">💊 Add Medication</button>
+          <span style="font-size:.73rem;color:var(--text2)">Visible to your assigned doctor</span>
+        </div>
+      </form>
+    </div>
+
+    <div style="margin-top:14px;background:rgba(210,153,34,.06);border:1px solid rgba(210,153,34,.2);border-radius:10px;padding:13px 16px;font-size:.78rem;color:#d29922;line-height:1.6">
+      ⚠️ <strong style="color:var(--text)">Always follow your doctor's advice.</strong> Chronexa does not recommend, prescribe, or dispense medicines. Use this tracker only for personal reference.
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════
+     COMPARE MODAL
+══════════════════════════════════════════════════ -->
+<div id="compare-modal" class="cmp-modal-overlay">
+  <div class="cmp-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <div style="font-size:1rem;font-weight:800;color:var(--text);font-family:'Sora',sans-serif">⚖️ Compare Medicine</div>
+      <button onclick="closeCompareModal()" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.2rem;padding:0;line-height:1">×</button>
+    </div>
+    <div style="font-size:.82rem;color:var(--text2);margin-bottom:18px">
+      Comparing <strong id="modal-drug-a" style="color:#4f9cf9">—</strong> against another medicine.
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Medicine to Compare With</label>
+      <input class="form-control" id="modal-drug-b" placeholder="Type any medicine name…" autocomplete="off">
+      {% if prescriptions %}
+      <div style="margin-top:9px;display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+        <span style="font-size:.7rem;color:var(--text2)">Quick pick:</span>
+        {% for rx in prescriptions[:4] %}
+        <button type="button" onclick="document.getElementById('modal-drug-b').value='{{ rx.medicine_name }}'"
+                class="btn btn-ghost btn-sm" style="font-size:.7rem;padding:3px 10px">
+          {{ rx.medicine_name }}
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button onclick="submitCompare()" class="btn btn-primary" style="flex:1;font-family:'Sora',sans-serif">⚖️ Compare Now →</button>
+      <button onclick="closeCompareModal()" class="btn btn-ghost">Cancel</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ── Tab switching ── */
+document.querySelectorAll('.med-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.med-tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.med-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.panel).classList.add('active');
+  });
+});
+
+/* ── Copy medicine name ── */
+function copyMedName(name, btn) {
+  navigator.clipboard.writeText(name).then(() => {
+    const orig = btn.innerHTML;
+    btn.innerHTML = '✅ Copied!';
+    btn.style.color = '#48bb78';
+    setTimeout(() => { btn.innerHTML = orig; btn.style.color = ''; }, 1800);
+  });
+}
+
+/* ── Compare modal ── */
+let _compareSource = '';
+
+function openCompareModal(drugA) {
+  _compareSource = drugA;
+  document.getElementById('modal-drug-a').textContent = drugA;
+  document.getElementById('modal-drug-b').value = '';
+  const modal = document.getElementById('compare-modal');
+  modal.style.display = 'flex';
+  setTimeout(() => document.getElementById('modal-drug-b').focus(), 120);
+}
+
+function closeCompareModal() {
+  document.getElementById('compare-modal').style.display = 'none';
+}
+
+function submitCompare() {
+  const drugB = document.getElementById('modal-drug-b').value.trim();
+  if (!drugB) { document.getElementById('modal-drug-b').focus(); return; }
+  const url = `/compare-medicine?drug_a=${encodeURIComponent(_compareSource)}&drug_b=${encodeURIComponent(drugB)}`;
+  window.location.href = url;
+}
+
+document.getElementById('compare-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeCompareModal();
+});
+
+document.getElementById('modal-drug-b').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitCompare();
+  if (e.key === 'Escape') closeCompareModal();
+});
+
+/* ── Quick compare ── */
+function goCompare(e) {
+  e.preventDefault();
+  const a = document.getElementById('compare-self')?.value;
+  const b = document.getElementById('compare-rx')?.value;
+  if (a && b) window.location.href = `/compare-medicine?drug_a=${encodeURIComponent(a)}&drug_b=${encodeURIComponent(b)}`;
+}
+
+/* ── Staggered card entrance animation ── */
+document.querySelectorAll('.rx-card').forEach((card, i) => {
+  card.style.opacity = '0';
+  card.style.transform = 'translateY(16px)';
+  card.style.transition = 'opacity .35s ease, transform .35s cubic-bezier(.34,1.56,.64,1)';
+  setTimeout(() => {
+    card.style.opacity = '';
+    card.style.transform = '';
+  }, 80 + i * 70);
+});
+</script>
+{% endblock %}

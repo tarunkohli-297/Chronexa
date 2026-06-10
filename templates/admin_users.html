@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}User Management – Chronexa{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">👥 User Management</div>
+  <div class="page-subtitle">Manage all users, roles, and access</div>
+</div>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th>User</th><th>Role</th><th>Status</th><th>Reports</th><th>Joined</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="width:32px;height:32px;border-radius:50%;background:{% if u.role=='admin' %}var(--danger){% elif u.role=='doctor' %}var(--accent){% else %}var(--accent2){% endif %};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;color:#fff">{{ u.username[0].upper() }}</div>
+            <div>
+              <div style="font-weight:600;font-size:.875rem">{{ u.username }}</div>
+              <div style="font-size:.75rem;color:var(--text2)">{{ u.email }}</div>
+            </div>
+          </div>
+        </td>
+        <td>
+          <span class="badge {% if u.role=='admin' %}badge-high{% elif u.role=='doctor' %}badge-processing{% else %}badge-normal{% endif %}">{{ u.role }}</span>
+        </td>
+        <td>
+          <span class="badge {% if u.is_active %}badge-done{% else %}badge-failed{% endif %}">
+            {% if u.is_active %}Active{% else %}Disabled{% endif %}
+          </span>
+        </td>
+        <td style="font-size:.875rem">{{ u.reports|length }}</td>
+        <td style="font-size:.8rem;color:var(--text2)">{{ u.created_at.strftime('%d %b %Y') }}</td>
+        <td>
+          {% if u.role != 'admin' %}
+          <a href="{{ url_for('admin_toggle_user', uid=u.id) }}"
+             class="btn btn-ghost btn-sm"
+             style="color:{% if u.is_active %}var(--danger){% else %}var(--accent2){% endif %}"
+             onclick="return confirm('{% if u.is_active %}Disable{% else %}Enable{% endif %} user {{ u.username }}?')">
+            {% if u.is_active %}Disable{% else %}Enable{% endif %}
+          </a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

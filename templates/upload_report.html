@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Upload Report – Chronexa{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">Upload Lab Report</div>
+  <div class="page-subtitle">Upload a PDF, image, or enter values manually for AI analysis</div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start">
+  <div class="card">
+    <!-- Step indicator -->
+    <div style="display:flex;align-items:center;gap:0;margin-bottom:28px">
+      {% for step, label in [(1,'Upload'),(2,'AI Analysis'),(3,'View Results')] %}
+      <div style="display:flex;align-items:center;flex:1">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+          <div style="width:32px;height:32px;border-radius:50%;background:{% if step==1 %}var(--accent){% else %}var(--surface2){% endif %};border:2px solid {% if step==1 %}var(--accent){% else %}var(--border){% endif %};display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;color:{% if step==1 %}#fff{% else %}var(--text2){% endif %}">{{ step }}</div>
+          <span style="font-size:.72rem;color:{% if step==1 %}var(--accent){% else %}var(--text2){% endif %};font-weight:{% if step==1 %}600{% else %}400{% endif %}">{{ label }}</span>
+        </div>
+        {% if not loop.last %}<div style="flex:1;height:2px;background:var(--border);margin:0 8px;margin-bottom:16px"></div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Upload method tabs -->
+    <div style="margin-bottom:20px">
+      <div class="card-title">Select Upload Method</div>
+      <div style="display:flex;gap:8px;margin-bottom:16px">
+        <button onclick="setMethod('file')" id="btn-file" class="btn btn-primary btn-sm">📁 Upload File</button>
+        <button onclick="setMethod('manual')" id="btn-manual" class="btn btn-ghost btn-sm">✏️ Manual Entry</button>
+        <button onclick="setMethod('demo')" id="btn-demo" class="btn btn-ghost btn-sm">🧪 Use Demo Data</button>
+      </div>
+
+      <form method="POST" enctype="multipart/form-data" id="upload-form">
+        <input type="hidden" name="upload_method" id="upload_method" value="file">
+
+        <!-- Report type -->
+        <div class="form-group">
+          <label class="form-label">Report Type</label>
+          <select class="form-control" name="report_type">
+            <option value="Full Body Checkup">Full Body Checkup</option>
+            <option value="CBC">Complete Blood Count (CBC)</option>
+            <option value="LFT">Liver Function Test (LFT)</option>
+            <option value="KFT">Kidney Function Test (KFT)</option>
+            <option value="Lipid Profile">Lipid Profile</option>
+            <option value="Thyroid Profile">Thyroid Profile</option>
+            <option value="Diabetes Panel">Diabetes Panel</option>
+            <option value="Iron Studies">Iron Studies</option>
+            <option value="General">General</option>
+          </select>
+        </div>
+
+        <!-- File upload -->
+        <div id="section-file">
+          <div class="form-group">
+            <label class="form-label">Report File (PDF or Image)</label>
+            <div id="drop-zone" style="border:2px dashed var(--border);border-radius:10px;padding:32px;text-align:center;cursor:pointer;transition:all .2s" onclick="document.getElementById('file-input').click()" ondragover="event.preventDefault();this.style.borderColor='var(--accent)'" ondragleave="this.style.borderColor='var(--border)'" ondrop="handleDrop(event)">
+              <div id="drop-text">
+                <div style="font-size:2rem;margin-bottom:8px">📄</div>
+                <div style="font-size:.9rem;font-weight:600;color:var(--text)">Click to select or drag & drop</div>
+                <div style="font-size:.75rem;color:var(--text2);margin-top:4px">Supports PDF, JPG, PNG, BMP (max 16MB)</div>
+              </div>
+              <div id="file-selected" style="display:none">
+                <div style="font-size:1.5rem">✅</div>
+                <div id="file-name" style="font-weight:600;margin-top:4px;font-size:.9rem"></div>
+              </div>
+            </div>
+            <input type="file" id="file-input" name="report_file" accept=".pdf,.jpg,.jpeg,.png,.bmp" style="display:none" onchange="fileSelected(this)">
+          </div>
+        </div>
+
+        <!-- Manual entry -->
+        <div id="section-manual" style="display:none">
+          <div class="form-group">
+            <label class="form-label">Enter Lab Values (JSON format)</label>
+            <textarea class="form-control" name="manual_values" rows="8" placeholder='[
+  {"test_name":"Hemoglobin","raw_value":"11.5","unit":"g/dL","normal_range":"13-17"},
+  {"test_name":"Fasting Glucose","raw_value":"128","unit":"mg/dL","normal_range":"70-100"},
+  {"test_name":"HbA1c","raw_value":"6.8","unit":"%","normal_range":"4.0-5.6"}
+]' style="font-family:monospace;font-size:.82rem"></textarea>
+            <div style="font-size:.72rem;color:var(--text2);margin-top:4px">Enter as JSON array. Each item: test_name, raw_value, unit, normal_range</div>
+          </div>
+        </div>
+
+        <!-- Demo -->
+        <div id="section-demo" style="display:none">
+          <div class="alert-box alert-info">
+            🧪 This will load a sample CBC + metabolic report with some abnormal values to demonstrate Chronexa's AI analysis capabilities.
+          </div>
+          <div style="background:var(--surface2);border-radius:8px;padding:12px;font-size:.82rem;color:var(--text2);line-height:1.6;margin-top:8px">
+            <strong style="color:var(--text)">Demo Report includes:</strong><br>
+            Low Hemoglobin (Anemia indicators), Borderline Glucose (Pre-diabetes range), Elevated Liver enzymes, High LDL Cholesterol, Low Vitamin D, Borderline Cholesterol
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;margin-top:16px;font-size:1rem">
+          🔬 Analyze with Chronexa AI
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right panel: what AI detects -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card">
+      <div class="card-title">🧠 What AI Detects</div>
+      {% for cond, icon, desc in [('Anemia','🩸','Low Hb, RBC, MCV patterns'),('Diabetes','🍬','Glucose, HbA1c levels'),('Liver Disease','🫀','ALT, AST, Bilirubin'),('Kidney Disease','🫘','Creatinine, eGFR, BUN'),('Thyroid','🦋','TSH, T3, T4 levels'),('Cardiovascular','❤️','Cholesterol, LDL, HDL')] %}
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(48,54,61,.4)">
+        <span style="font-size:1.2rem;width:24px">{{ icon }}</span>
+        <div>
+          <div style="font-size:.85rem;font-weight:600">{{ cond }}</div>
+          <div style="font-size:.72rem;color:var(--text2)">{{ desc }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <div class="card-title">📊 Analysis Output</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        {% for item in ['Health Score (0-100)','Risk Level','Key Abnormal Findings','Disease Risk Indicators','Trend Analysis','Critical Alerts','Simple Explanations','Safe Recommendations'] %}
+        <div style="display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--text2)">
+          <span style="color:var(--accent2)">✓</span>{{ item }}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div style="background:rgba(210,153,34,.08);border:1px solid rgba(210,153,34,.3);border-radius:10px;padding:12px;font-size:.75rem;color:#d29922;line-height:1.5">
+      ⚠️ Chronexa provides AI-assisted insights only. This is NOT a medical diagnosis. Always consult a qualified doctor.
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function setMethod(m){
+  document.getElementById('upload_method').value = m;
+  ['file','manual','demo'].forEach(t=>{
+    document.getElementById('section-'+t).style.display = t===m?'block':'none';
+    const btn = document.getElementById('btn-'+t);
+    btn.className = t===m ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
+  });
+}
+function fileSelected(input){
+  if(input.files.length > 0){
+    const f = input.files[0];
+    document.getElementById('drop-text').style.display='none';
+    document.getElementById('file-selected').style.display='block';
+    document.getElementById('file-name').textContent = f.name + ' (' + (f.size/1024/1024).toFixed(2) + ' MB)';
+    document.getElementById('drop-zone').style.borderColor='var(--accent2)';
+  }
+}
+function handleDrop(e){
+  e.preventDefault();
+  const input = document.getElementById('file-input');
+  const dt = new DataTransfer();
+  dt.items.add(e.dataTransfer.files[0]);
+  input.files = dt.files;
+  fileSelected(input);
+  document.getElementById('drop-zone').style.borderColor='var(--border)';
+}
+
+// Show loading state on submit
+document.getElementById('upload-form').addEventListener('submit', function(){
+  const btn = this.querySelector('button[type=submit]');
+  btn.textContent = '⏳ Analyzing… Please wait';
+  btn.disabled = true;
+});
+</script>
+{% endblock %}

@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% block title %}Prescribe Medicine – Chronexa{% endblock %}
+
+{% block content %}
+<style>
+:root {
+  --pr-blue  : #4f9cf9;
+  --pr-green : #3fb950;
+  --pr-amber : #d29922;
+  --pr-red   : #f85149;
+  --pr-purple: #a371f7;
+}
+.section-tag {
+  font-size:.68rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:.12em; color:var(--pr-blue);
+  padding-bottom:8px; margin-bottom:16px;
+  border-bottom:1px solid rgba(79,156,249,.15);
+}
+.rx-history-row {
+  display:flex; justify-content:space-between; align-items:flex-start;
+  padding:12px 0; border-bottom:1px solid rgba(48,54,61,.4); gap:10px;
+}
+.rx-history-row:last-child { border-bottom:none; }
+.self-med-tag {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:4px 11px; border-radius:20px; font-size:.73rem; font-weight:600;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1);
+  color:var(--text2);
+}
+.self-med-tag.active   { background:rgba(63,185,80,.1); border-color:rgba(63,185,80,.25); color:#3fb950; }
+.self-med-tag.inactive { opacity:.55; }
+
+.info-chip {
+  display:inline-block; padding:2px 9px; border-radius:20px;
+  font-size:.7rem; font-weight:600;
+}
+.chip-blue   { background:rgba(79,156,249,.1); color:#4f9cf9; border:1px solid rgba(79,156,249,.2); }
+.chip-purple { background:rgba(163,113,247,.1); color:#a371f7; border:1px solid rgba(163,113,247,.2); }
+.chip-amber  { background:rgba(210,153,34,.1);  color:#d29922; border:1px solid rgba(210,153,34,.2); }
+.chip-green  { background:rgba(63,185,80,.1);   color:#3fb950; border:1px solid rgba(63,185,80,.25); }
+</style>
+
+<div class="page-header">
+  <div style="display:flex;align-items:center;gap:12px">
+    <a href="{{ url_for('doctor_dashboard') }}" class="btn btn-ghost btn-sm">← Dashboard</a>
+    <a href="{{ url_for('doctor_patient_view', patient_id=patient.id) }}" class="btn btn-ghost btn-sm">Patient View</a>
+    <div>
+      <div class="page-title">🩺 Prescribe for {{ profile.full_name if profile and profile.full_name else patient.username }}</div>
+      <div class="page-subtitle">Issue prescription · view patient history · compare medicines</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Patient snapshot ── -->
+<div class="card" style="margin-bottom:20px;background:linear-gradient(135deg,#0d1a2e,#0d1117);border:1px solid rgba(79,156,249,.2)">
+  <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+    <div style="width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#1a4a7a,#2d6da8);display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0">
+      {{ (profile.full_name or patient.username)[0].upper() if profile and profile.full_name else patient.username[0].upper() }}
+    </div>
+    <div style="flex:1;display:flex;flex-wrap:wrap;gap:18px">
+      <div>
+        <div style="font-size:1rem;font-weight:700;color:var(--text)">{{ profile.full_name if profile and profile.full_name else patient.username }}</div>
+        <div style="font-size:.78rem;color:var(--text2);margin-top:2px">@{{ patient.username }} · {{ patient.email }}</div>
+      </div>
+      {% if profile %}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        {% if profile.age %}<span class="info-chip chip-blue">Age: {{ profile.age }}</span>{% endif %}
+        {% if profile.gender %}<span class="info-chip chip-blue">{{ profile.gender | capitalize }}</span>{% endif %}
+        {% if profile.blood_group %}<span class="info-chip chip-amber">{{ profile.blood_group }}</span>{% endif %}
+        {% if profile.bmi %}<span class="info-chip chip-blue">BMI: {{ profile.bmi }}</span>{% endif %}
+        {% if profile.allergies and profile.get_allergies() %}
+          {% for a in profile.get_allergies() %}
+          <span class="info-chip chip-amber">⚠️ Allergy: {{ a }}</span>
+          {% endfor %}
+        {% endif %}
+      </div>
+      {% if profile.existing_diseases and profile.get_diseases() %}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <span style="font-size:.7rem;color:var(--text2)">Conditions:</span>
+        {% for d in profile.get_diseases() %}
+        <span class="info-chip chip-purple">{{ d }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if profile.smoking_status and profile.smoking_status != 'never' %}
+      <span class="info-chip chip-amber" style="align-self:center">🚬 {{ profile.smoking_status | replace('-',' ') | title }}</span>
+      {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2" style="align-items:start;gap:20px">
+
+  <!-- ══ LEFT — Prescription form ══ -->
+  <div>
+    <div class="card">
+      <div class="section-tag">New Prescription</div>
+
+      <form method="POST">
+        <input type="hidden" name="action" value="prescribe">
+
+        <div class="form-group">
+          <label class="form-label">Medicine Name *</label>
+          <input class="form-control" name="medicine_name" id="med-name-input"
+                 placeholder="e.g. Metformin 500mg" required autocomplete="off">
+        </div>
+
+        <div class="grid grid-2" style="gap:12px">
+          <div class="form-group">
+            <label class="form-label">Dosage</label>
+            <input class="form-control" name="dosage" placeholder="e.g. 500mg">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Frequency</label>
+            <select class="form-control" name="frequency">
+              <option>Once daily</option>
+              <option>Twice daily</option>
+              <option>Three times daily</option>
+              <option>Before meals</option>
+              <option>After meals</option>
+              <option>At bedtime</option>
+              <option>Every 8 hours</option>
+              <option>Weekly</option>
+              <option>As needed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Duration</label>
+          <input class="form-control" name="duration" placeholder="e.g. 14 days, 1 month, Ongoing">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Reason / Diagnosis (optional)</label>
+          <input class="form-control" name="reason" placeholder="e.g. Type 2 Diabetes management">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Special Instructions</label>
+          <textarea class="form-control" name="instructions" rows="2"
+                    placeholder="e.g. Take with food, monitor blood sugar, avoid alcohol…"></textarea>
+        </div>
+
+        {% if reports %}
+        <div class="form-group">
+          <label class="form-label">Link to Report (optional)</label>
+          <select class="form-control" name="report_id">
+            <option value="">— None —</option>
+            {% for r in reports %}
+            <option value="{{ r.id }}">{{ r.report_type }} · {{ r.uploaded_at.strftime('%d %b %Y') }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button type="submit" class="btn btn-primary">
+            📤 Send Prescription to Patient
+          </button>
+          <span style="font-size:.74rem;color:var(--text2)">Patient gets notified instantly</span>
+        </div>
+      </form>
+    </div>
+
+    <!-- Compare quick link -->
+    <div class="card" style="margin-top:16px;background:linear-gradient(135deg,#14102a,#0d1117);border:1px solid rgba(163,113,247,.2)">
+      <div class="section-tag" style="color:var(--pr-purple)">⚖️ Quick Compare</div>
+      <div style="font-size:.8rem;color:var(--text2);margin-bottom:12px">Compare this prescription with a patient's existing medicine before issuing.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input class="form-control" id="cmp-drug-b" placeholder="Type medicine to compare with…" style="flex:1;min-width:160px;font-size:.83rem">
+        <button onclick="goQuickCompare()" class="btn" style="background:rgba(163,113,247,.15);border:1px solid rgba(163,113,247,.3);color:#a371f7;font-weight:700;font-size:.83rem">
+          ⚖️ Compare
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ RIGHT — Patient's medicine history ══ -->
+  <div>
+
+    <!-- Self-reported medicines -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-tag">Patient's Self-Reported Medicines ({{ patient_meds | length }})</div>
+      {% if patient_meds %}
+        {% for m in patient_meds %}
+        <div class="rx-history-row">
+          <div>
+            <div style="font-weight:700;font-size:.88rem">{{ m.medicine_name }}</div>
+            <div style="font-size:.76rem;color:var(--text2);margin-top:2px">
+              {% if m.dosage %}{{ m.dosage }}{% endif %}
+              {% if m.frequency %} · {{ m.frequency }}{% endif %}
+            </div>
+            {% if m.notes %}
+            <div style="font-size:.73rem;color:var(--text2);font-style:italic;margin-top:2px">{{ m.notes }}</div>
+            {% endif %}
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;flex-shrink:0">
+            <span class="self-med-tag {% if m.is_active %}active{% else %}inactive{% endif %}">
+              {% if m.is_active %}● Active{% else %}◌ Stopped{% endif %}
+            </span>
+            <button onclick="fillPrescribe('{{ m.medicine_name }}')" class="btn btn-ghost btn-sm" title="Use as reference">📋</button>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="text-align:center;padding:20px;color:var(--text2);font-size:.82rem">
+          Patient has no self-reported medicines.
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Prior prescriptions -->
+    <div class="card">
+      <div class="section-tag">Previous Prescriptions ({{ prior_rx | length }})</div>
+      {% if prior_rx %}
+        {% for rx in prior_rx %}
+        <div class="rx-history-row">
+          <div>
+            <div style="font-weight:700;font-size:.88rem">{{ rx.medicine_name }}</div>
+            <div style="font-size:.75rem;color:var(--text2);margin-top:2px">
+              By: {{ rx.doctor.doctor_profile.full_name if rx.doctor.doctor_profile and rx.doctor.doctor_profile.full_name else rx.doctor.username }}
+              · {{ rx.prescribed_at.strftime('%d %b %Y') }}
+            </div>
+            {% if rx.dosage or rx.frequency %}
+            <div style="font-size:.74rem;color:var(--text2);margin-top:2px">
+              {% if rx.dosage %}{{ rx.dosage }}{% endif %}
+              {% if rx.frequency %} · {{ rx.frequency }}{% endif %}
+              {% if rx.duration %} · {{ rx.duration }}{% endif %}
+            </div>
+            {% endif %}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;flex-shrink:0">
+            <span class="self-med-tag {% if rx.is_active %}active{% else %}inactive{% endif %}" style="font-size:.68rem">
+              {% if rx.is_active %}Active{% else %}Stopped{% endif %}
+            </span>
+            {% if rx.doctor_id == doctor.id %}
+            <form method="POST" style="margin:0">
+              <input type="hidden" name="action" value="toggle_rx">
+              <input type="hidden" name="rx_id" value="{{ rx.id }}">
+              <button type="submit" class="btn btn-ghost btn-sm" style="font-size:.7rem">
+                {% if rx.is_active %}Stop{% else %}Resume{% endif %}
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="text-align:center;padding:20px;color:var(--text2);font-size:.82rem">
+          No prior prescriptions on record.
+        </div>
+      {% endif %}
+    </div>
+
+  </div>
+
+</div>
+
+<div style="margin-top:16px;background:rgba(210,153,34,.06);border:1px solid rgba(210,153,34,.2);border-radius:10px;padding:12px 16px;font-size:.77rem;color:var(--text2)">
+  ⚠️ <strong style="color:var(--text)">Prescribing responsibility:</strong> Ensure you have reviewed the patient's allergy history, existing conditions, and current medications before issuing a prescription. Chronexa AI assistance is supplementary and does not replace clinical judgment.
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function fillPrescribe(name) {
+  document.getElementById('med-name-input').value = name;
+  document.getElementById('med-name-input').focus();
+}
+
+function goQuickCompare() {
+  const a = document.getElementById('med-name-input').value.trim();
+  const b = document.getElementById('cmp-drug-b').value.trim();
+  if (!a) { document.getElementById('med-name-input').focus(); return; }
+  if (!b) { document.getElementById('cmp-drug-b').focus(); return; }
+  const url = `/compare-medicine?drug_a=${encodeURIComponent(a)}&drug_b=${encodeURIComponent(b)}`;
+  window.open(url, '_blank');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Patient: {{ patient.username }} – Chronexa{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
+  <div>
+    <div class="page-title">{{ profile.full_name or patient.username }}</div>
+    <div class="page-subtitle">
+      {% if profile %}{{ profile.age or '?' }} yrs · {{ (profile.gender or 'Unknown')|title }} · {{ profile.blood_group or 'Blood group unknown' }}{% endif %}
+    </div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <a href="{{ url_for('doctor_prescribe', patient_id=patient.id) }}" class="btn btn-primary btn-sm">💊 Prescribe</a>
+    <a href="{{ url_for('doctor_medibot', patient_id=patient.id) }}" class="btn btn-ghost btn-sm">🤖 MediBot</a>
+    <a href="{{ url_for('doctor_dashboard') }}" class="btn btn-ghost btn-sm">← Back</a>
+  </div>
+</div>
+
+<!-- Patient stats -->
+<div class="grid grid-4" style="margin-bottom:20px">
+  <div class="stat-card">
+    <div class="stat-label">Total Reports</div>
+    <div class="stat-value">{{ reports|length }}</div>
+  </div>
+  {% set latest_a = analyses.values()|list|selectattr('health_score')|list %}
+  <div class="stat-card">
+    <div class="stat-label">Latest Score</div>
+    <div class="stat-value" style="color:{% if latest_a and latest_a[0].health_score >= 75 %}#3fb950{% elif latest_a and latest_a[0].health_score >= 50 %}#d29922{% else %}#f85149{% endif %}">
+      {% if latest_a %}{{ latest_a[0].health_score|int }}{% else %}—{% endif %}
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Latest Risk</div>
+    <div style="margin-top:10px">
+      {% if latest_a %}<span class="badge badge-{{ latest_a[0].risk_level|lower }}">{{ latest_a[0].risk_level }}</span>{% else %}<span>—</span>{% endif %}
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Existing Conditions</div>
+    <div style="font-size:.82rem;color:var(--text2);margin-top:8px">
+      {% if profile and profile.existing_diseases and profile.existing_diseases != '[]' %}
+        {{ profile.get_diseases()|join(', ') }}
+      {% else %}None noted{% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ── Health Score History Bar Chart ── -->
+{% if analyses.values()|list|selectattr('health_score')|list %}
+<div class="card" style="margin-bottom:20px">
+  <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+    <span>📊 Health Score History</span>
+    <span style="font-size:.75rem;color:var(--text2)">All reports · higher is better</span>
+  </div>
+  <div style="position:relative;height:180px">
+    <canvas id="scoreHistoryChart"></canvas>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Trend Charts ── -->
+{% if trends_data %}
+<div class="card" style="margin-bottom:20px">
+  <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+    <span>📈 Biomarker Trends Over Time</span>
+    <span style="font-size:.75rem;color:var(--text2)">Based on uploaded reports</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px">
+    {% for test_name, data in trends_data.items() %}
+    <div>
+      <div style="font-size:.78rem;font-weight:700;color:var(--text2);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em">{{ test_name }}</div>
+      <div style="position:relative;height:120px">
+        <canvas id="chart-{{ loop.index }}"></canvas>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<div class="card" style="margin-bottom:20px;text-align:center;padding:32px">
+  <div style="font-size:2rem;margin-bottom:8px">📭</div>
+  <div style="color:var(--text2);font-size:.875rem">No trend data yet — trends appear after 2+ reports are uploaded</div>
+</div>
+{% endif %}
+
+<!-- Report list with feedback option -->
+<div class="card">
+  <div class="card-title">All Reports</div>
+  {% if reports %}
+  <table>
+    <thead><tr><th>Type</th><th>Date</th><th>Status</th><th>Score</th><th>Risk</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for r in reports %}
+      {% set a = analyses.get(r.id) %}
+      <tr>
+        <td style="font-weight:600">{{ r.report_type }}</td>
+        <td style="font-size:.8rem;color:var(--text2)">{{ r.uploaded_at.strftime('%d %b %Y') }}</td>
+        <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
+        <td>{% if a %}<span style="font-weight:700">{{ a.health_score|int }}</span>{% else %}—{% endif %}</td>
+        <td>{% if a %}<span class="badge badge-{{ a.risk_level|lower }}">{{ a.risk_level }}</span>{% else %}—{% endif %}</td>
+        <td><a href="{{ url_for('view_report', report_id=r.id) }}" class="btn btn-ghost btn-sm">View & Feedback</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div style="text-align:center;padding:24px;color:var(--text2)">No reports uploaded yet</div>
+  {% endif %}
+</div>
+
+{% endblock %}
+{% block scripts %}
+<!-- Chart.js — jsdelivr CDN (reliable) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<script>
+// Global chart defaults
+Chart.defaults.color       = '#8b949e';
+Chart.defaults.borderColor = 'rgba(48,54,61,0.5)';
+Chart.defaults.font.family = "'Space Grotesk', sans-serif";
+
+const PALETTE = ['#4f9cf9','#3fb950','#f85149','#d29922','#b794f4','#38b2ac'];
+
+// ── Score History Bar Chart ───────────────────────────────
+const scoreLabels = [];
+const scoreValues = [];
+const scoreColors = [];
+
+{% for r in reports|reverse %}
+{% set a = analyses.get(r.id) %}
+{% if a %}
+scoreLabels.push("{{ r.uploaded_at.strftime('%b %Y') }}");
+scoreValues.push({{ a.health_score|int }});
+scoreColors.push({{ a.health_score|int }} >= 75 ? '#3fb950cc' : ({{ a.health_score|int }} >= 50 ? '#d29922cc' : '#f85149cc'));
+{% endif %}
+{% endfor %}
+
+if (scoreLabels.length > 0) {
+  const scoreCtx = document.getElementById('scoreHistoryChart');
+  if (scoreCtx) {
+    new Chart(scoreCtx, {
+      type: 'bar',
+      data: {
+        labels: scoreLabels,
+        datasets: [{
+          label: 'Health Score',
+          data: scoreValues,
+          backgroundColor: scoreColors,
+          borderColor: scoreColors.map(c => c.replace('cc','ff')),
+          borderWidth: 1,
+          borderRadius: 6,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#1c2128',
+            borderColor: 'rgba(79,156,249,0.2)',
+            borderWidth: 1,
+            callbacks: {
+              label: ctx => ` Score: ${ctx.parsed.y}/100`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: false, min: 0, max: 100,
+            grid: { color: 'rgba(48,54,61,0.5)' },
+            ticks: { font: { size: 10 } }
+          },
+          x: {
+            grid: { display: false },
+            ticks: { font: { size: 10 } }
+          }
+        }
+      }
+    });
+  }
+}
+
+// ── Biomarker Trend Line Charts ───────────────────────────
+const trendsData = {{ trends_data | tojson }};
+
+let idx = 1;
+for (const [testName, data] of Object.entries(trendsData)) {
+  const canvas = document.getElementById('chart-' + idx);
+  if (!canvas) { idx++; continue; }
+
+  // Color based on test name
+  const color = PALETTE[(idx - 1) % PALETTE.length];
+
+  new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: [{
+        label: testName,
+        data: data.values,
+        borderColor: color,
+        backgroundColor: color + '18',
+        tension: 0.4,
+        fill: true,
+        pointBackgroundColor: color,
+        pointBorderColor: '#0d1117',
+        pointBorderWidth: 2,
+        pointRadius: 5,
+        pointHoverRadius: 8,
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1c2128',
+          borderColor: color + '44',
+          borderWidth: 1,
+          titleColor: '#e6edf3',
+          bodyColor: '#8b949e',
+          callbacks: {
+            title: items => testName,
+            label: ctx => ` ${ctx.parsed.y}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(48,54,61,0.4)' },
+          ticks: { color: '#8b949e', font: { size: 9 } }
+        },
+        y: {
+          grid: { color: 'rgba(48,54,61,0.4)' },
+          ticks: { color: '#8b949e', font: { size: 9 } }
+        }
+      },
+      interaction: { mode: 'nearest', axis: 'x', intersect: false }
+    }
+  });
+  idx++;
+}
+</script>
+{% endblock %}

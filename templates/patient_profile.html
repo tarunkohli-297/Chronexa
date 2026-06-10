@@ -1,0 +1,520 @@
+{% extends "base.html" %}
+{% block title %}My Profile – Chronexa{% endblock %}
+
+{% block content %}
+<style>
+  /* ── Tab system ────────────────────────────────────────────────────── */
+  .profile-tabs { display:flex; gap:4px; margin-bottom:24px; background:rgba(48,54,61,.35); border-radius:12px; padding:4px; width:fit-content; }
+  .tab-btn { padding:8px 20px; border-radius:9px; border:none; background:transparent; color:var(--text2); font-size:.85rem; font-weight:600; cursor:pointer; transition:all .2s; white-space:nowrap; }
+  .tab-btn.active { background:var(--bg2); color:var(--text1); box-shadow:0 2px 8px rgba(0,0,0,.25); }
+  .tab-btn:hover:not(.active) { color:var(--text1); }
+  .tab-panel { display:none; }
+  .tab-panel.active { display:block; }
+
+  /* ── Section labels ────────────────────────────────────────────────── */
+  .section-label {
+    font-size:.7rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--accent); margin-bottom:14px; margin-top:22px; padding-bottom:6px;
+    border-bottom:1px solid rgba(99,179,237,.15);
+  }
+  .section-label:first-child { margin-top:0; }
+
+  /* ── Tag input ─────────────────────────────────────────────────────── */
+  .tag-container { display:flex; flex-wrap:wrap; gap:6px; padding:8px; background:var(--bg3,rgba(48,54,61,.5)); border:1px solid rgba(255,255,255,.07); border-radius:8px; min-height:44px; cursor:text; }
+  .tag { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; background:rgba(99,179,237,.15); border:1px solid rgba(99,179,237,.3); border-radius:20px; font-size:.78rem; color:var(--text1); }
+  .tag .remove { cursor:pointer; color:var(--text2); font-size:.9rem; line-height:1; }
+  .tag .remove:hover { color:#f87171; }
+  .tag-input-inner { flex:1; min-width:120px; background:transparent; border:none; outline:none; font-size:.84rem; color:var(--text1); padding:3px 4px; }
+  .tag-hint { font-size:.73rem; color:var(--text2); margin-top:5px; }
+
+  /* ── Slider labels ─────────────────────────────────────────────────── */
+  .option-pills { display:flex; gap:8px; flex-wrap:wrap; }
+  .pill { padding:6px 14px; border-radius:20px; border:1px solid rgba(255,255,255,.12); background:transparent; color:var(--text2); font-size:.8rem; cursor:pointer; transition:all .18s; }
+  .pill:hover { border-color:var(--accent); color:var(--text1); }
+  .pill.selected { background:rgba(99,179,237,.18); border-color:var(--accent); color:var(--text1); font-weight:600; }
+
+  /* ── Info badge ────────────────────────────────────────────────────── */
+  .info-row { display:flex; justify-content:space-between; align-items:center; padding:11px 0; border-bottom:1px solid rgba(48,54,61,.5); }
+  .info-row:last-child { border-bottom:none; }
+  .info-label { color:var(--text2); font-size:.85rem; }
+  .info-value { font-weight:600; font-size:.85rem; }
+
+  /* ── BMI badge ─────────────────────────────────────────────────────── */
+  .bmi-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:.8rem; font-weight:700; }
+  .bmi-under { background:rgba(251,191,36,.12); color:#fbbf24; border:1px solid rgba(251,191,36,.3); }
+  .bmi-normal { background:rgba(52,211,153,.12); color:#34d399; border:1px solid rgba(52,211,153,.3); }
+  .bmi-over { background:rgba(251,146,60,.12); color:#fb923c; border:1px solid rgba(251,146,60,.3); }
+  .bmi-obese { background:rgba(248,113,113,.12); color:#f87171; border:1px solid rgba(248,113,113,.3); }
+
+  .save-bar { position:sticky; bottom:20px; display:flex; justify-content:flex-end; gap:10px; padding-top:16px; }
+</style>
+
+<div class="page-header">
+  <div class="page-title">👤 My Profile</div>
+  <div class="page-subtitle">Personal, medical &amp; lifestyle information for better health insights</div>
+</div>
+
+<!-- ── Flash messages ──────────────────────────────────────────────────── -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for cat, msg in messages %}
+      <div class="alert alert-{{ cat }}" style="margin-bottom:16px">{{ msg }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<!-- ── Tab navigation ─────────────────────────────────────────────────── -->
+<div class="profile-tabs">
+  <button class="tab-btn active" data-tab="personal">🧑 Personal</button>
+  <button class="tab-btn" data-tab="medical">🩺 Medical History</button>
+  <button class="tab-btn" data-tab="lifestyle">🌿 Lifestyle</button>
+  <button class="tab-btn" data-tab="vitals">💓 Vitals</button>
+  <button class="tab-btn" data-tab="account">🔐 Account</button>
+</div>
+
+<form method="POST" action="{{ url_for('patient_profile') }}" id="profileForm">
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     TAB 1 — Personal
+════════════════════════════════════════════════════════════════════════ -->
+<div class="tab-panel active" id="tab-personal">
+  <div class="grid grid-2" style="align-items:start">
+
+    <div class="card">
+      <div class="section-label">Basic Information</div>
+
+      <div class="form-group">
+        <label class="form-label">Full Name</label>
+        <input class="form-control" name="full_name" value="{{ profile.full_name or '' }}" placeholder="Your full name">
+      </div>
+
+      <div class="grid grid-2" style="gap:12px">
+        <div class="form-group">
+          <label class="form-label">Date of Birth</label>
+          <input class="form-control" type="date" name="date_of_birth"
+            value="{{ profile.date_of_birth.strftime('%Y-%m-%d') if profile.date_of_birth else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Age</label>
+          <input class="form-control" type="number" name="age" value="{{ profile.age or '' }}"
+            placeholder="Age" min="1" max="120">
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="gap:12px">
+        <div class="form-group">
+          <label class="form-label">Gender</label>
+          <select class="form-control" name="gender">
+            <option value="">Select</option>
+            <option value="male"   {% if profile.gender=='male'   %}selected{% endif %}>Male</option>
+            <option value="female" {% if profile.gender=='female' %}selected{% endif %}>Female</option>
+            <option value="other"  {% if profile.gender=='other'  %}selected{% endif %}>Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Blood Group</label>
+          <select class="form-control" name="blood_group">
+            <option value="">Unknown</option>
+            {% for bg in ['A+','A-','B+','B-','AB+','AB-','O+','O-'] %}
+            <option value="{{ bg }}" {% if profile.blood_group==bg %}selected{% endif %}>{{ bg }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Phone</label>
+        <input class="form-control" name="phone" value="{{ profile.phone or '' }}" placeholder="+91 XXXXXXXXXX">
+      </div>
+
+      <div class="section-label">Physical Measurements</div>
+      <div class="grid grid-2" style="gap:12px">
+        <div class="form-group">
+          <label class="form-label">Weight (kg)</label>
+          <input class="form-control" type="number" step="0.1" name="weight"
+            value="{{ profile.weight or '' }}" placeholder="e.g. 68.5">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Height (cm)</label>
+          <input class="form-control" type="number" step="0.1" name="height"
+            value="{{ profile.height or '' }}" placeholder="e.g. 165">
+        </div>
+      </div>
+
+      {% if profile.bmi %}
+      <div style="margin-top:4px">
+        <span class="info-label" style="font-size:.82rem">BMI: </span>
+        {% set bmi = profile.bmi %}
+        {% if bmi < 18.5 %}
+          <span class="bmi-badge bmi-under">{{ bmi }} — Underweight</span>
+        {% elif bmi < 25 %}
+          <span class="bmi-badge bmi-normal">{{ bmi }} — Normal</span>
+        {% elif bmi < 30 %}
+          <span class="bmi-badge bmi-over">{{ bmi }} — Overweight</span>
+        {% else %}
+          <span class="bmi-badge bmi-obese">{{ bmi }} — Obese</span>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Account info card -->
+    <div class="card">
+      <div class="section-label">Account Information</div>
+      <div>
+        <div class="info-row">
+          <span class="info-label">Username</span>
+          <span class="info-value">{{ user.username }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Email</span>
+          <span class="info-value">{{ user.email }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Role</span>
+          <span class="badge badge-processing" style="font-size:.8rem">{{ user.role|title }}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Member since</span>
+          <span class="info-value">{{ user.created_at.strftime('%d %b %Y') }}</span>
+        </div>
+        {% if profile.updated_at %}
+        <div class="info-row">
+          <span class="info-label">Profile last updated</span>
+          <span class="info-value">{{ profile.updated_at.strftime('%d %b %Y') }}</span>
+        </div>
+        {% endif %}
+      </div>
+      <div class="divider"></div>
+      <div style="font-size:.77rem;color:var(--text2);line-height:1.6">
+        Your profile data is used to provide age- and gender-specific medical analysis.
+        Lifestyle and medical history further improve AI accuracy. We never share your data with third parties.
+      </div>
+
+      <!-- Completion meter -->
+      {% set fields = [profile.full_name, profile.age, profile.gender, profile.blood_group,
+                       profile.weight, profile.height, profile.phone,
+                       profile.smoking_status, profile.activity_level] %}
+      {% set filled = fields | select | list | length %}
+      {% set pct = ((filled / fields|length) * 100) | int %}
+      <div style="margin-top:16px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+          <span style="font-size:.78rem;color:var(--text2)">Profile completeness</span>
+          <span style="font-size:.78rem;font-weight:700;color:var(--accent)">{{ pct }}%</span>
+        </div>
+        <div style="height:6px;background:rgba(48,54,61,.6);border-radius:3px;overflow:hidden">
+          <div style="height:100%;width:{{ pct }}%;background:var(--accent);border-radius:3px;transition:width .6s"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     TAB 2 — Medical History
+════════════════════════════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-medical">
+  <div class="card">
+    <div class="section-label">Existing & Chronic Conditions</div>
+    <div class="form-group">
+      <label class="form-label">Existing Diseases</label>
+      <div class="tag-container" id="tc-existing_diseases">
+        {% for item in profile.get_diseases() %}
+        <span class="tag">{{ item }}<span class="remove" data-field="existing_diseases">×</span></span>
+        {% endfor %}
+        <input class="tag-input-inner" placeholder="Type & press Enter…" data-field="existing_diseases">
+      </div>
+      <div class="tag-hint">e.g. Hypertension, Type 2 Diabetes, Asthma</div>
+      <input type="hidden" name="existing_diseases" id="h-existing_diseases" value="{{ profile.existing_diseases or '[]' }}">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Chronic / Long-term Conditions</label>
+      <div class="tag-container" id="tc-chronic_conditions">
+        {% for item in profile.get_chronic_conditions() %}
+        <span class="tag">{{ item }}<span class="remove" data-field="chronic_conditions">×</span></span>
+        {% endfor %}
+        <input class="tag-input-inner" placeholder="Type & press Enter…" data-field="chronic_conditions">
+      </div>
+      <div class="tag-hint">Conditions managed over many years</div>
+      <input type="hidden" name="chronic_conditions" id="h-chronic_conditions" value="{{ profile.chronic_conditions or '[]' }}">
+    </div>
+
+    <div class="section-label">Family History</div>
+    <div class="form-group">
+      <label class="form-label">Family Medical History</label>
+      <div class="tag-container" id="tc-family_history">
+        {% for item in profile.get_family_history() %}
+        <span class="tag">{{ item }}<span class="remove" data-field="family_history">×</span></span>
+        {% endfor %}
+        <input class="tag-input-inner" placeholder="Type & press Enter…" data-field="family_history">
+      </div>
+      <div class="tag-hint">e.g. Father – Heart Disease, Mother – Diabetes</div>
+      <input type="hidden" name="family_history" id="h-family_history" value="{{ profile.family_history or '[]' }}">
+    </div>
+
+    <div class="section-label">Allergies</div>
+    <div class="form-group">
+      <label class="form-label">Known Allergies</label>
+      <div class="tag-container" id="tc-allergies">
+        {% for item in profile.get_allergies() %}
+        <span class="tag">{{ item }}<span class="remove" data-field="allergies">×</span></span>
+        {% endfor %}
+        <input class="tag-input-inner" placeholder="Type & press Enter…" data-field="allergies">
+      </div>
+      <div class="tag-hint">e.g. Penicillin, Peanuts, Latex</div>
+      <input type="hidden" name="allergies" id="h-allergies" value="{{ profile.allergies or '[]' }}">
+    </div>
+
+    <div class="section-label">Medications & Surgeries</div>
+    <div class="form-group">
+      <label class="form-label">Current Medications</label>
+      <div class="tag-container" id="tc-current_medications">
+        {% for item in profile.get_current_medications() %}
+        <span class="tag">{{ item }}<span class="remove" data-field="current_medications">×</span></span>
+        {% endfor %}
+        <input class="tag-input-inner" placeholder="Type & press Enter…" data-field="current_medications">
+      </div>
+      <div class="tag-hint">Generic or brand names. Dosage optional, e.g. Metformin 500mg</div>
+      <input type="hidden" name="current_medications" id="h-current_medications" value="{{ profile.current_medications or '[]' }}">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Past Surgeries / Procedures</label>
+      <div class="tag-container" id="tc-surgeries">
+        {% for item in profile.get_surgeries() %}
+        <span class="tag">{{ item }}<span class="remove" data-field="surgeries">×</span></span>
+        {% endfor %}
+        <input class="tag-input-inner" placeholder="Type & press Enter…" data-field="surgeries">
+      </div>
+      <div class="tag-hint">e.g. Appendectomy 2018, Knee Replacement 2022</div>
+      <input type="hidden" name="surgeries" id="h-surgeries" value="{{ profile.surgeries or '[]' }}">
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     TAB 3 — Lifestyle
+════════════════════════════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-lifestyle">
+  <div class="card">
+
+    <div class="section-label">Habits</div>
+
+    <div class="form-group">
+      <label class="form-label">Smoking Status</label>
+      <div class="option-pills" id="pills-smoking_status">
+        {% set opts = [('never','Never'),('former','Former smoker'),('current-light','Current – light (<10/day)'),('current-heavy','Current – heavy (≥10/day)')] %}
+        {% for val, lbl in opts %}
+        <button type="button" class="pill {% if (profile.smoking_status or 'never')==val %}selected{% endif %}"
+          data-field="smoking_status" data-val="{{ val }}">{{ lbl }}</button>
+        {% endfor %}
+      </div>
+      <input type="hidden" name="smoking_status" id="h-smoking_status" value="{{ profile.smoking_status or 'never' }}">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Alcohol Consumption</label>
+      <div class="option-pills" id="pills-alcohol_status">
+        {% set opts = [('never','Never'),('occasional','Occasional'),('moderate','Moderate'),('heavy','Heavy')] %}
+        {% for val, lbl in opts %}
+        <button type="button" class="pill {% if (profile.alcohol_status or 'never')==val %}selected{% endif %}"
+          data-field="alcohol_status" data-val="{{ val }}">{{ lbl }}</button>
+        {% endfor %}
+      </div>
+      <input type="hidden" name="alcohol_status" id="h-alcohol_status" value="{{ profile.alcohol_status or 'never' }}">
+    </div>
+
+    <div class="section-label">Activity & Diet</div>
+
+    <div class="form-group">
+      <label class="form-label">Physical Activity Level</label>
+      <div class="option-pills" id="pills-activity_level">
+        {% set opts = [('sedentary','Sedentary'),('light','Light'),('moderate','Moderate'),('active','Active'),('very-active','Very Active')] %}
+        {% for val, lbl in opts %}
+        <button type="button" class="pill {% if (profile.activity_level or 'moderate')==val %}selected{% endif %}"
+          data-field="activity_level" data-val="{{ val }}">{{ lbl }}</button>
+        {% endfor %}
+      </div>
+      <input type="hidden" name="activity_level" id="h-activity_level" value="{{ profile.activity_level or 'moderate' }}">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Diet Type</label>
+      <div class="option-pills" id="pills-diet_type">
+        {% set opts = [('omnivore','Omnivore'),('vegetarian','Vegetarian'),('vegan','Vegan'),('pescatarian','Pescatarian'),('keto','Keto'),('other','Other')] %}
+        {% for val, lbl in opts %}
+        <button type="button" class="pill {% if (profile.diet_type or 'omnivore')==val %}selected{% endif %}"
+          data-field="diet_type" data-val="{{ val }}">{{ lbl }}</button>
+        {% endfor %}
+      </div>
+      <input type="hidden" name="diet_type" id="h-diet_type" value="{{ profile.diet_type or 'omnivore' }}">
+    </div>
+
+    <div class="section-label">Sleep & Stress</div>
+    <div class="grid grid-2" style="gap:12px">
+      <div class="form-group">
+        <label class="form-label">Average Sleep (hours/night)</label>
+        <input class="form-control" type="number" step="0.5" min="0" max="24"
+          name="sleep_hours" value="{{ profile.sleep_hours or '' }}" placeholder="e.g. 7.5">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Perceived Stress Level</label>
+        <div class="option-pills" id="pills-stress_level" style="margin-top:10px">
+          {% for val, lbl in [('low','Low 😌'),('medium','Medium 😐'),('high','High 😰')] %}
+          <button type="button" class="pill {% if (profile.stress_level or 'medium')==val %}selected{% endif %}"
+            data-field="stress_level" data-val="{{ val }}">{{ lbl }}</button>
+          {% endfor %}
+        </div>
+        <input type="hidden" name="stress_level" id="h-stress_level" value="{{ profile.stress_level or 'medium' }}">
+      </div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     TAB 4 — Vitals
+════════════════════════════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-vitals">
+  <div class="card">
+    <div class="section-label">Blood Pressure</div>
+    <div class="grid grid-2" style="gap:12px">
+      <div class="form-group">
+        <label class="form-label">Systolic BP (mmHg)</label>
+        <input class="form-control" type="number" name="systolic_bp"
+          value="{{ profile.systolic_bp or '' }}" placeholder="e.g. 120">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Diastolic BP (mmHg)</label>
+        <input class="form-control" type="number" name="diastolic_bp"
+          value="{{ profile.diastolic_bp or '' }}" placeholder="e.g. 80">
+      </div>
+    </div>
+
+    <div class="section-label">Other Vitals</div>
+    <div class="grid grid-2" style="gap:12px">
+      <div class="form-group">
+        <label class="form-label">Resting Heart Rate (bpm)</label>
+        <input class="form-control" type="number" name="resting_hr"
+          value="{{ profile.resting_hr or '' }}" placeholder="e.g. 72">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Body Temperature (°C)</label>
+        <input class="form-control" type="number" step="0.1" name="temperature"
+          value="{{ profile.temperature or '' }}" placeholder="e.g. 36.6">
+      </div>
+    </div>
+
+    <div style="margin-top:12px;padding:14px;background:rgba(99,179,237,.06);border-radius:10px;border:1px solid rgba(99,179,237,.15);font-size:.8rem;color:var(--text2);line-height:1.6">
+      ⚠️ These are self-reported values used only to enrich AI analysis. They do not replace clinical measurement by a healthcare professional.
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     TAB 5 — Account (read-only display + change password link)
+════════════════════════════════════════════════════════════════════════ -->
+<div class="tab-panel" id="tab-account">
+  <div class="card" style="max-width:520px">
+    <div class="section-label">Account Details</div>
+    <div>
+      <div class="info-row"><span class="info-label">Username</span><span class="info-value">{{ user.username }}</span></div>
+      <div class="info-row"><span class="info-label">Email</span><span class="info-value">{{ user.email }}</span></div>
+      <div class="info-row"><span class="info-label">Role</span><span class="badge badge-processing" style="font-size:.8rem">{{ user.role|title }}</span></div>
+      <div class="info-row"><span class="info-label">Account status</span>
+        <span style="color:#34d399;font-size:.85rem;font-weight:600">✓ Active</span>
+      </div>
+      <div class="info-row"><span class="info-label">Member since</span><span class="info-value">{{ user.created_at.strftime('%d %b %Y') }}</span></div>
+    </div>
+    <div class="divider"></div>
+    <div style="font-size:.8rem;color:var(--text2)">
+      To change your email or password, please contact support or use the settings page.
+    </div>
+  </div>
+</div>
+
+<!-- ── Sticky save bar ──────────────────────────────────────────────────── -->
+<div class="save-bar">
+  <button type="reset" class="btn btn-ghost">Discard</button>
+  <button type="submit" class="btn btn-primary">💾 Save Changes</button>
+</div>
+
+</form><!-- end #profileForm -->
+
+
+<script>
+/* ── Tab switching ──────────────────────────────────────────────────── */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+/* ── Tag input ──────────────────────────────────────────────────────── */
+function syncHidden(field) {
+  const tags = [...document.querySelectorAll(`#tc-${field} .tag`)]
+    .map(t => t.firstChild.textContent.trim());
+  document.getElementById(`h-${field}`).value = JSON.stringify(tags);
+}
+
+function addTag(field, text) {
+  if (!text.trim()) return;
+  const container = document.getElementById(`tc-${field}`);
+  const tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.innerHTML = `${text.trim()}<span class="remove" data-field="${field}">×</span>`;
+  tag.querySelector('.remove').addEventListener('click', e => {
+    e.target.closest('.tag').remove();
+    syncHidden(field);
+  });
+  const inp = container.querySelector('.tag-input-inner');
+  container.insertBefore(tag, inp);
+  inp.value = '';
+  syncHidden(field);
+}
+
+document.querySelectorAll('.tag-input-inner').forEach(inp => {
+  const field = inp.dataset.field;
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      addTag(field, inp.value.replace(',',''));
+    }
+    if (e.key === 'Backspace' && !inp.value) {
+      const tags = document.querySelectorAll(`#tc-${field} .tag`);
+      if (tags.length) { tags[tags.length-1].remove(); syncHidden(field); }
+    }
+  });
+  // click on container → focus input
+  inp.closest('.tag-container').addEventListener('click', () => inp.focus());
+});
+
+// Wire existing remove buttons
+document.querySelectorAll('.tag .remove').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const field = btn.dataset.field;
+    btn.closest('.tag').remove();
+    syncHidden(field);
+  });
+});
+
+/* ── Option pills ───────────────────────────────────────────────────── */
+document.querySelectorAll('.option-pills .pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const field = btn.dataset.field;
+    document.querySelectorAll(`.option-pills .pill[data-field="${field}"]`)
+      .forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    document.getElementById(`h-${field}`).value = btn.dataset.val;
+  });
+});
+</script>
+{% endblock %}

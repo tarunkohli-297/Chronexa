@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% block title %}Report Analysis – Chronexa{% endblock %}
+{% block extra_css %}
+<style>
+.finding-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(48,54,61,.5)}
+.finding-name{font-size:.875rem;font-weight:600}
+.finding-value{font-size:.875rem;color:var(--text2)}
+.condition-card{background:var(--surface2);border-radius:10px;padding:14px 16px;border-left:4px solid}
+.condition-high{border-color:var(--danger)}
+.condition-moderate{border-color:var(--warn)}
+.condition-low{border-color:var(--accent2)}
+.trend-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(48,54,61,.4)}
+.rec-item{display:flex;align-items:flex-start;gap:10px;padding:7px 0;border-bottom:1px solid rgba(48,54,61,.3);font-size:.85rem;color:var(--text2);line-height:1.4}
+.score-circle{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center}
+</style>
+{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
+  <div>
+    <div class="page-title">{{ report.report_type }} Analysis</div>
+    <div class="page-subtitle">{{ owner.username }} · {{ report.uploaded_at.strftime('%d %B %Y, %I:%M %p') }}</div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    {% if report.status == 'done' %}
+      <span class="badge badge-done">✓ Analysis Complete</span>
+    {% elif report.status == 'processing' %}
+      <span class="badge badge-processing">⏳ Processing</span>
+    {% else %}
+      <span class="badge badge-failed">✗ Failed</span>
+    {% endif %}
+    <a href="{{ url_for('report_history') }}" class="btn btn-ghost btn-sm">← Back</a>
+  </div>
+</div>
+
+{% if not analysis %}
+<div class="card" style="text-align:center;padding:48px">
+  <div style="font-size:2rem">⏳</div>
+  <div style="margin-top:12px;font-size:1rem;font-weight:600">Report is being analyzed</div>
+  <div style="color:var(--text2);font-size:.875rem;margin-top:4px">Please refresh in a moment</div>
+  <script>setTimeout(()=>location.reload(),5000)</script>
+</div>
+{% else %}
+
+<!-- ── Summary Row ──────────────────────────────────────── -->
+<div class="grid grid-4" style="margin-bottom:20px">
+  <!-- Health Score -->
+  <div class="stat-card" style="display:flex;flex-direction:column;align-items:center;text-align:center">
+    <div class="stat-label">Health Score</div>
+    <div style="margin:8px 0">
+      <svg width="80" height="80" viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="34" fill="none" stroke="var(--border)" stroke-width="8"/>
+        {% set score = analysis.health_score|int %}
+        {% set color = '#3fb950' if score >= 75 else ('#d29922' if score >= 50 else '#f85149') %}
+        {% set dash = (score / 100 * 213.6)|int %}
+        <circle cx="40" cy="40" r="34" fill="none" stroke="{{ color }}" stroke-width="8"
+          stroke-dasharray="{{ dash }} 213.6" stroke-dashoffset="53.4" stroke-linecap="round" transform="rotate(-90 40 40)"/>
+        <text x="40" y="45" text-anchor="middle" fill="{{ color }}" font-size="18" font-weight="700" font-family="Space Grotesk">{{ score }}</text>
+      </svg>
+    </div>
+    <div class="stat-sub">out of 100</div>
+  </div>
+
+  <!-- Risk Level -->
+  <div class="stat-card" style="display:flex;flex-direction:column;align-items:center;text-align:center">
+    <div class="stat-label">Risk Level</div>
+    <div style="font-size:2.5rem;margin:12px 0">
+      {% if analysis.risk_level == 'High' %}🔴{% elif analysis.risk_level == 'Moderate' %}🟡{% else %}🟢{% endif %}
+    </div>
+    <span class="badge badge-{{ analysis.risk_level|lower }}">{{ analysis.risk_level }}</span>
+  </div>
+
+  <!-- Abnormal Findings -->
+  <div class="stat-card" style="display:flex;flex-direction:column;align-items:center;text-align:center">
+    <div class="stat-label">Abnormal Values</div>
+    <div class="stat-value" style="color:{% if abnormal_findings|length > 3 %}var(--danger){% elif abnormal_findings|length > 0 %}var(--warn){% else %}var(--accent2){% endif %}">{{ abnormal_findings|length }}</div>
+    <div class="stat-sub">out of {{ values|length }} tests</div>
+  </div>
+
+  <!-- Conditions -->
+  <div class="stat-card" style="display:flex;flex-direction:column;align-items:center;text-align:center">
+    <div class="stat-label">Conditions Detected</div>
+    <div class="stat-value" style="color:{% if possible_conditions|length > 0 %}var(--warn){% else %}var(--accent2){% endif %}">{{ possible_conditions|length }}</div>
+    <div class="stat-sub">Risk indicators</div>
+  </div>
+</div>
+
+<!-- ── Main Content ──────────────────────────────────────── -->
+<div class="grid grid-2" style="align-items:start;margin-bottom:20px">
+
+  <!-- All extracted values -->
+  <div class="card">
+    <div class="card-title">All Test Results</div>
+    <table>
+      <thead><tr><th>Test</th><th>Value</th><th>Range</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for v in values %}
+        <tr>
+          <td style="font-weight:500;font-size:.82rem">{{ v.test_name }}</td>
+          <td style="font-weight:600">{{ v.value }} <span style="color:var(--text2);font-size:.75rem">{{ v.unit }}</span></td>
+          <td style="color:var(--text2);font-size:.78rem">{{ v.normal_range }}</td>
+          <td><span class="badge badge-{{ v.status }}">{{ v.status|upper }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if not values %}
+    <div style="text-align:center;padding:20px;color:var(--text2);font-size:.875rem">No values extracted</div>
+    {% endif %}
+  </div>
+
+  <!-- Abnormal findings + conditions -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+
+    {% if abnormal_findings %}
+    <div class="card">
+      <div class="card-title">⚠️ Key Abnormal Findings</div>
+      {% for f in abnormal_findings %}
+      <div class="finding-row">
+        {% if f is mapping %}
+        <div>
+          <div class="finding-name">{{ f.test_name }}</div>
+          <div style="font-size:.75rem;color:var(--text2)">Range: {{ f.normal_range }}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="finding-value">{{ f.value }} {{ f.unit }}</div>
+          <span class="badge badge-{{ f.status }}">{{ f.status|upper }}</span>
+        </div>
+        {% else %}
+        <div style="font-size:.85rem;color:var(--text2);line-height:1.4">⚠️ {{ f }}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if possible_conditions %}
+    <div class="card">
+      <div class="card-title">🔬 Possible Conditions (Risk-Based)</div>
+      <div style="font-size:.72rem;color:var(--text2);margin-bottom:10px">These are risk indicators, NOT a diagnosis. Consult your doctor.</div>
+      {% for cond in possible_conditions %}
+      {% set cname = cond.condition if cond is mapping else cond %}
+      {% set crisk = cond.risk|lower if cond is mapping and cond.risk else 'moderate' %}
+      <div class="condition-card condition-{{ crisk }}" style="margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div style="font-weight:700;font-size:.9rem">{{ cname }}</div>
+          <span class="badge badge-{{ crisk }}">{{ crisk|title }} Risk</span>
+        </div>
+        {% if cond is mapping and cond.explanation %}
+        <div style="font-size:.78rem;color:var(--text2);margin-bottom:6px">{{ cond.explanation }}</div>
+        {% endif %}
+        {% if cond is mapping and cond.indicators %}
+        <div style="font-size:.75rem;color:var(--text2)">
+          {% for ind in cond.indicators %}<div>• {{ ind }}</div>{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<!-- ── Trends + Alerts row ──────────────────────────────── -->
+<div class="grid grid-2" style="align-items:start;margin-bottom:20px">
+
+  <!-- Trend Analysis -->
+  <div class="card">
+    <div class="card-title">📈 Trend Analysis</div>
+    {% if trend_analysis and trend_analysis != {'summary': ''} %}
+      {% if trend_analysis.summary is defined %}
+        <div style="font-size:.85rem;color:var(--text2);line-height:1.6;padding:8px 0">{{ trend_analysis.summary }}</div>
+      {% else %}
+        {% for test_name, trend in trend_analysis.items() %}
+        {% if trend is mapping and trend.direction is defined %}
+        <div class="trend-item">
+          <div>
+            <div style="font-size:.875rem;font-weight:600">{{ test_name }}</div>
+            <div style="font-size:.75rem;color:var(--text2)">Current: {{ trend.current }} · Previous avg: {{ trend.previous_avg }}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:1rem">{% if trend.direction == 'up' %}↑{% else %}↓{% endif %}</div>
+            <span class="badge {% if trend.label=='Improving' %}badge-low{% elif trend.label=='Worsening' %}badge-high{% else %}badge-normal{% endif %}">{{ trend.label }}</span>
+            <div style="font-size:.72rem;color:var(--text2);margin-top:2px">{{ trend.change_pct }}%</div>
+          </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      {% endif %}
+    {% else %}
+      <div style="text-align:center;padding:20px;color:var(--text2);font-size:.875rem">Upload more reports to see trends</div>
+    {% endif %}
+  </div>
+
+  <!-- Alerts -->
+  <div class="card">
+    <div class="card-title">🚨 Alerts</div>
+    {% if alerts_list %}
+      {% for alert in alerts_list %}
+      <div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid rgba(48,54,61,.5)">
+        {% if alert is mapping %}
+        <span>{% if alert.type == 'critical' %}🔴{% else %}🔔{% endif %}</span>
+        <div style="font-size:.82rem;color:{% if alert.type=='critical' %}var(--danger){% else %}var(--warn){% endif %};line-height:1.4">{{ alert.message }}</div>
+        {% else %}
+        <span>🔔</span>
+        <div style="font-size:.82rem;color:var(--warn);line-height:1.4">{{ alert }}</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <div style="text-align:center;padding:20px;color:var(--accent2);font-size:.875rem">✅ No critical alerts detected</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── Explanation + Recommendations ──────────────────── -->
+<div class="grid grid-2" style="align-items:start;margin-bottom:20px">
+
+  <div class="card">
+    <div class="card-title">💡 Explanation (Simple Language)</div>
+    {% if analysis.explanation %}
+      {% for line in analysis.explanation.split('\n') %}
+      {% if line.strip() %}
+      <div style="padding:8px 0;border-bottom:1px solid rgba(48,54,61,.3);font-size:.85rem;color:var(--text2);line-height:1.5">
+        {{ line|replace('**','')|safe }}
+      </div>
+      {% endif %}
+      {% endfor %}
+    {% else %}
+      <div style="color:var(--text2);font-size:.875rem">All values appear normal.</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-title">✅ Recommendations (Safe Only)</div>
+    {% for rec in recommendations %}
+    <div class="rec-item">
+      <span style="color:var(--accent);flex-shrink:0">→</span>
+      <span>{{ rec }}</span>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+
+<!-- ── Doctor Feedback Section ─────────────────────────── -->
+{% if session.role in ['doctor', 'admin'] %}
+<div class="card" style="margin-bottom:20px;border-color:rgba(79,156,249,.3)">
+  <div class="card-title">🩺 Doctor Feedback & Correction</div>
+  {% if feedback %}
+    {% for fb in feedback %}
+    <div style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:10px;font-size:.85rem">
+      <div style="font-weight:600;margin-bottom:4px">Dr feedback ({{ fb.created_at.strftime('%d %b %Y') }})</div>
+      {% if fb.corrected_risk %}<div>Corrected Risk: <span class="badge badge-{{ fb.corrected_risk|lower }}">{{ fb.corrected_risk }}</span></div>{% endif %}
+      {% if fb.clinical_notes %}<div style="color:var(--text2);margin-top:6px">{{ fb.clinical_notes }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  {% endif %}
+  <!-- FIX: url_for('doctor_feedback') — 'submit_feedback' naam nahi hai route ka -->
+  <form method="POST" action="{{ url_for('doctor_feedback', report_id=report.id) }}" style="margin-top:12px">
+    <div class="grid grid-2" style="gap:12px">
+      <div class="form-group">
+        <label class="form-label">Corrected Risk Level</label>
+        <select class="form-control" name="corrected_risk">
+          <option value="">— No change —</option>
+          <option value="Low">Low</option>
+          <option value="Moderate">Moderate</option>
+          <option value="High">High</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Clinical Notes</label>
+        <input class="form-control" name="clinical_notes" placeholder="Add clinical notes…">
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm">Submit Feedback</button>
+  </form>
+</div>
+{% endif %}
+
+<!-- ── Disclaimer ──────────────────────────────────────── -->
+<div style="background:rgba(210,153,34,.06);border:1px solid rgba(210,153,34,.25);border-radius:10px;padding:14px 16px;font-size:.8rem;color:#d29922;line-height:1.6">
+  ⚠️ <strong>Disclaimer:</strong> This is an AI-generated health insight based on your lab values. It is NOT a medical diagnosis, and should NOT replace consultation with a qualified healthcare professional. Always consult a doctor before making any health decisions.
+</div>
+
+{% endif %}{# end if analysis #}
+{% endblock %}

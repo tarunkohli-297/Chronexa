@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} – Chronexa{% endblock %}
+{% block content %}
+<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center">
+  <div style="font-size:4rem;font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--text2)">{{ code }}</div>
+  <div style="font-size:1.2rem;font-weight:600;margin:8px 0">{{ message }}</div>
+  <div style="color:var(--text2);font-size:.875rem;margin-bottom:24px">The page you're looking for doesn't exist or you don't have permission.</div>
+  <a href="/" class="btn btn-primary">← Go Home</a>
+</div>
+{% endblock %}

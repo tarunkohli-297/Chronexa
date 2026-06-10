@@ -1,0 +1,726 @@
+{% extends "base.html" %}
+{% block title %}MediBot AI – Chronexa{% endblock %}
+
+{% block content %}
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --mb-bg: #0d1117;
+    --mb-surface: #161b22;
+    --mb-surface2: #1c2128;
+    --mb-border: rgba(99,179,237,0.12);
+    --mb-accent: #63b3ed;
+    --mb-accent2: #48bb78;
+    --mb-danger: #f56565;
+    --mb-warn: #ed8936;
+    --mb-text1: #e6edf3;
+    --mb-text2: #8b949e;
+    --mb-glow: rgba(99,179,237,0.15);
+    --mb-user-bg: linear-gradient(135deg, #1a4a7a 0%, #1e3a5f 100%);
+    --mb-bot-bg: #1c2128;
+    --mb-radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+
+  .medibot-wrapper {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 20px;
+    height: calc(100vh - 140px);
+    min-height: 600px;
+    font-family: 'Sora', sans-serif;
+  }
+
+  /* ── Sidebar ── */
+  .mb-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .mb-panel {
+    background: var(--mb-surface);
+    border: 1px solid var(--mb-border);
+    border-radius: var(--mb-radius);
+    padding: 16px;
+    transition: border-color 0.2s;
+  }
+
+  .mb-panel:hover { border-color: rgba(99,179,237,0.25); }
+
+  .mb-panel-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--mb-accent);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Health score ring */
+  .health-ring-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 0;
+  }
+
+  .ring-svg { width: 100px; height: 100px; transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: rgba(99,179,237,0.1); stroke-width: 8; }
+  .ring-fill {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 283;
+    stroke-dashoffset: 283;
+    transition: stroke-dashoffset 1.5s cubic-bezier(0.4,0,0.2,1);
+  }
+  .ring-score-val {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--mb-text1);
+    margin-top: 8px;
+  }
+  .ring-score-label { font-size: 0.72rem; color: var(--mb-text2); margin-top: 2px; }
+
+  /* Risk badge */
+  .risk-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin-top: 8px;
+  }
+  .risk-high     { background: rgba(245,101,101,.15); color: #f56565; border: 1px solid rgba(245,101,101,.3); }
+  .risk-moderate { background: rgba(237,137,54,.12);  color: #ed8936; border: 1px solid rgba(237,137,54,.3); }
+  .risk-low      { background: rgba(72,187,120,.12);  color: #48bb78; border: 1px solid rgba(72,187,120,.3); }
+
+  /* Abnormal values list */
+  .abnormal-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(99,179,237,0.07);
+    font-size: 0.78rem;
+  }
+  .abnormal-item:last-child { border-bottom: none; }
+  .ab-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .ab-dot.high   { background: #f56565; }
+  .ab-dot.low    { background: #63b3ed; }
+  .ab-dot.normal { background: #48bb78; }
+
+  /* Quick questions */
+  .quick-q {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: rgba(99,179,237,0.06);
+    border: 1px solid rgba(99,179,237,0.15);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.78rem;
+    color: var(--mb-text1);
+    cursor: pointer;
+    transition: all 0.18s;
+    font-family: 'Sora', sans-serif;
+    margin-bottom: 6px;
+  }
+  .quick-q:last-child { margin-bottom: 0; }
+  .quick-q:hover {
+    background: rgba(99,179,237,0.14);
+    border-color: var(--mb-accent);
+    color: #fff;
+    transform: translateX(3px);
+  }
+
+  /* ── Chat area ── */
+  .mb-chat-area {
+    display: flex;
+    flex-direction: column;
+    background: var(--mb-surface);
+    border: 1px solid var(--mb-border);
+    border-radius: var(--mb-radius);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .mb-chat-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--mb-border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--mb-surface2);
+    flex-shrink: 0;
+  }
+
+  .bot-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1a4a7a, #2d6da8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    border: 2px solid var(--mb-accent);
+    box-shadow: 0 0 12px rgba(99,179,237,0.3);
+    flex-shrink: 0;
+  }
+
+  .bot-status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #48bb78;
+    box-shadow: 0 0 6px rgba(72,187,120,0.8);
+    animation: pulse-dot 2s infinite;
+  }
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(0.8); }
+  }
+
+  .mb-chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scroll-behavior: smooth;
+  }
+
+  .mb-chat-messages::-webkit-scrollbar { width: 4px; }
+  .mb-chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .mb-chat-messages::-webkit-scrollbar-thumb { background: rgba(99,179,237,0.2); border-radius: 2px; }
+
+  /* Message bubbles */
+  .msg-row {
+    display: flex;
+    gap: 10px;
+    animation: msgIn 0.3s cubic-bezier(0.34,1.56,0.64,1) forwards;
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  @keyframes msgIn {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-row.user { flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.9rem; flex-shrink: 0; margin-top: 2px;
+  }
+  .msg-avatar.bot { background: linear-gradient(135deg, #1a4a7a, #2d6da8); border: 1px solid var(--mb-accent); }
+  .msg-avatar.user { background: #2d3748; }
+
+  .msg-bubble {
+    max-width: 72%;
+    padding: 11px 15px;
+    border-radius: 16px;
+    font-size: 0.845rem;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    position: relative;
+  }
+
+  .msg-row.bot .msg-bubble {
+    background: var(--mb-bot-bg);
+    border: 1px solid rgba(99,179,237,0.12);
+    border-bottom-left-radius: 4px;
+    color: var(--mb-text1);
+  }
+
+  .msg-row.user .msg-bubble {
+    background: var(--mb-user-bg);
+    border-bottom-right-radius: 4px;
+    color: #fff;
+  }
+
+  .msg-time {
+    font-size: 0.67rem;
+    color: var(--mb-text2);
+    margin-top: 4px;
+    text-align: right;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .msg-row.bot .msg-time { text-align: left; }
+
+  /* Typing indicator */
+  .typing-bubble {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 12px 16px;
+  }
+  .typing-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--mb-accent);
+    animation: typingBounce 1.2s infinite;
+  }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typingBounce {
+    0%,60%,100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-6px); opacity: 1; }
+  }
+
+  /* Source note */
+  .source-note {
+    font-size: 0.7rem;
+    color: var(--mb-text2);
+    border-top: 1px solid rgba(99,179,237,0.08);
+    margin-top: 8px;
+    padding-top: 6px;
+    font-style: italic;
+  }
+
+  /* ── Input area ── */
+  .mb-input-area {
+    padding: 14px 16px;
+    border-top: 1px solid var(--mb-border);
+    background: var(--mb-surface2);
+    flex-shrink: 0;
+  }
+
+  .mb-input-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  .mb-textarea-wrap {
+    flex: 1;
+    position: relative;
+  }
+
+  .mb-textarea {
+    width: 100%;
+    background: var(--mb-bg);
+    border: 1px solid rgba(99,179,237,0.2);
+    border-radius: 12px;
+    padding: 11px 44px 11px 14px;
+    font-size: 0.87rem;
+    color: var(--mb-text1);
+    font-family: 'Sora', sans-serif;
+    resize: none;
+    min-height: 44px;
+    max-height: 130px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    line-height: 1.5;
+    overflow-y: auto;
+  }
+  .mb-textarea:focus {
+    outline: none;
+    border-color: var(--mb-accent);
+    box-shadow: 0 0 0 3px rgba(99,179,237,0.1);
+  }
+  .mb-textarea::placeholder { color: var(--mb-text2); }
+
+  .mb-send-btn {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(135deg, #2b6cb0, #3182ce);
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    transition: all 0.18s;
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(49,130,206,0.3);
+  }
+  .mb-send-btn:hover { transform: scale(1.06); background: linear-gradient(135deg, #3182ce, #4299e1); }
+  .mb-send-btn:active { transform: scale(0.96); }
+  .mb-send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .mb-lang-note {
+    font-size: 0.7rem;
+    color: var(--mb-text2);
+    margin-top: 7px;
+    text-align: center;
+  }
+
+  /* ── Empty state ── */
+  .empty-chat {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--mb-text2);
+  }
+  .empty-chat-icon {
+    font-size: 3.5rem;
+    margin-bottom: 16px;
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  .empty-chat h3 { font-size: 1.1rem; color: var(--mb-text1); margin-bottom: 8px; font-weight: 600; }
+  .empty-chat p  { font-size: 0.83rem; max-width: 320px; line-height: 1.6; }
+
+  /* Report context indicator */
+  .report-ctx-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: rgba(72,187,120,0.07);
+    border-bottom: 1px solid rgba(72,187,120,0.15);
+    font-size: 0.74rem;
+    color: #48bb78;
+    flex-shrink: 0;
+  }
+
+  /* Markdown-like formatting in bot messages */
+  .msg-bubble strong { color: #fff; }
+  .msg-bubble em { color: var(--mb-accent); font-style: normal; }
+  .msg-bubble .note-line {
+    font-size: 0.72rem;
+    color: var(--mb-text2);
+    border-top: 1px solid rgba(99,179,237,0.1);
+    margin-top: 8px;
+    padding-top: 6px;
+    font-style: italic;
+  }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .medibot-wrapper { grid-template-columns: 1fr; height: auto; }
+    .mb-sidebar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .mb-chat-area { height: 520px; }
+  }
+  @media (max-width: 600px) {
+    .mb-sidebar { grid-template-columns: 1fr; }
+  }
+</style>
+
+<div class="page-header" style="margin-bottom:20px">
+  <div style="display:flex;align-items:center;gap:12px">
+    <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#1a4a7a,#2d6da8);display:flex;align-items:center;justify-content:center;font-size:1.4rem;border:1px solid var(--accent);box-shadow:0 0 16px rgba(99,179,237,0.25)">🤖</div>
+    <div>
+      <div class="page-title" style="font-family:'Sora',sans-serif">MediBot AI Assistant</div>
+      <div class="page-subtitle">Ask anything about your health reports · English / Hindi / Hinglish</div>
+    </div>
+  </div>
+</div>
+
+<div class="medibot-wrapper">
+
+  <!-- ═══════════ SIDEBAR ═══════════ -->
+  <div class="mb-sidebar">
+
+    <!-- Health Score -->
+    <div class="mb-panel">
+      <div class="mb-panel-title">❤️ Your Health Score</div>
+      {% if health_score and health_score > 0 %}
+      <div class="health-ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 100 100">
+          <circle class="ring-bg" cx="50" cy="50" r="45"/>
+          <circle class="ring-fill" cx="50" cy="50" r="45"
+            id="health-ring"
+            stroke="{% if health_score >= 75 %}#48bb78{% elif health_score >= 50 %}#ed8936{% else %}#f56565{% endif %}"/>
+        </svg>
+        <div class="ring-score-val" style="color:{% if health_score >= 75 %}#48bb78{% elif health_score >= 50 %}#ed8936{% else %}#f56565{% endif %}">
+          {{ health_score | int }}
+        </div>
+        <div class="ring-score-label">out of 100</div>
+        <div class="risk-badge risk-{{ risk_level|lower if risk_level and risk_level != 'N/A' else 'low' }}">
+          {% if risk_level|upper == 'HIGH' %}🔴{% elif risk_level|upper == 'MODERATE' %}🟡{% else %}🟢{% endif %}
+          {{ risk_level if risk_level and risk_level != 'N/A' else 'Low' }} Risk
+        </div>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:16px;color:var(--text2);font-size:.82rem">
+        <div style="font-size:1.8rem;margin-bottom:8px">📊</div>
+        Upload a report to see your health score
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Active Report Context -->
+    {% if latest_report %}
+    <div class="mb-panel">
+      <div class="mb-panel-title">📋 Active Report Context</div>
+      <div style="font-size:.78rem;color:var(--text1);font-weight:600;margin-bottom:4px">{{ latest_report.report_type }}</div>
+      <div style="font-size:.73rem;color:var(--text2);margin-bottom:10px">{{ latest_report.uploaded_at.strftime('%d %b %Y') }}</div>
+      {% if abnormal_values %}
+      <div style="margin-bottom:6px;font-size:.72rem;color:var(--text2);font-weight:600">ABNORMAL VALUES</div>
+      {% for av in abnormal_values[:5] %}
+      <div class="abnormal-item">
+        <div class="ab-dot {{ 'high' if av.status == 'HIGH' else ('low' if av.status == 'LOW' else 'normal') }}"></div>
+        <div style="flex:1">
+          <div style="font-weight:600;color:var(--text1)">{{ av.test_name }}</div>
+          <div style="color:var(--text2);font-size:.7rem">{{ av.value }} {{ av.unit }} · {{ av.status }}</div>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <div style="font-size:.78rem;color:var(--text2)">✅ No critical abnormal values</div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Quick Questions -->
+    <div class="mb-panel">
+      <div class="mb-panel-title">⚡ Quick Questions</div>
+      <button class="quick-q" onclick="quickAsk('Is my hemoglobin normal?')">🩸 Is my hemoglobin normal?</button>
+      <button class="quick-q" onclick="quickAsk('What does my health score mean?')">📊 What does my health score mean?</button>
+      <button class="quick-q" onclick="quickAsk('Explain my abnormal values')">⚠️ Explain my abnormal values</button>
+      <button class="quick-q" onclick="quickAsk('What should I eat to improve my health?')">🥗 Diet recommendations</button>
+      <button class="quick-q" onclick="quickAsk('Am I at risk for diabetes?')">💉 Diabetes risk?</button>
+      <button class="quick-q" onclick="quickAsk('How is my kidney function?')">🫘 Kidney function?</button>
+      <button class="quick-q" onclick="quickAsk('Meri report ke baare mein Hindi mein samjhao')">🇮🇳 Hindi mein samjhao</button>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="mb-panel" style="background:rgba(237,137,54,0.06);border-color:rgba(237,137,54,0.2)">
+      <div class="mb-panel-title" style="color:#ed8936">⚠️ Important Notice</div>
+      <div style="font-size:.74rem;color:var(--text2);line-height:1.6">
+        MediBot provides <strong style="color:var(--text1)">AI-generated health insights</strong> only. It does <strong style="color:#f56565">not</strong> replace professional medical advice. Always consult a qualified doctor for diagnosis or treatment decisions.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══════════ CHAT AREA ═══════════ -->
+  <div class="mb-chat-area">
+
+    <!-- Header -->
+    <div class="mb-chat-header">
+      <div class="bot-avatar">🤖</div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:.9rem;color:var(--text1);font-family:'Sora',sans-serif">Chronexa MediBot</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:2px">
+          <div class="bot-status-dot"></div>
+          <span style="font-size:.72rem;color:#48bb78">Online · Powered by Llama 3.3 70B</span>
+        </div>
+      </div>
+      <button onclick="clearChat()" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:.78rem;padding:6px 10px;border-radius:6px;transition:.15s" onmouseover="this.style.color='var(--text1)'" onmouseout="this.style.color='var(--text2)'">🗑 Clear</button>
+    </div>
+
+    <!-- Report context bar -->
+    {% if latest_report %}
+    <div class="report-ctx-bar">
+      <span>✅</span>
+      <span>Using context from: <strong>{{ latest_report.report_type }}</strong> ({{ latest_report.uploaded_at.strftime('%d %b %Y') }})</span>
+      {% if session.get('role') == 'doctor' %}
+      <span style="margin-left:auto;color:var(--text2)">Patient: <strong style="color:var(--text1)">{{ patient_name if patient_name else '' }}</strong></span>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Messages -->
+    <div class="mb-chat-messages" id="chat-messages">
+      <!-- Welcome message injected by JS -->
+    </div>
+
+    <!-- Input -->
+    <div class="mb-input-area">
+      <div class="mb-input-row">
+        <div class="mb-textarea-wrap">
+          <textarea
+            id="chat-input"
+            class="mb-textarea"
+            placeholder="Ask about your health report… (English / Hindi / Hinglish)"
+            rows="1"
+            onkeydown="handleKeydown(event)"
+            oninput="autoResize(this)"
+          ></textarea>
+        </div>
+        <button class="mb-send-btn" id="send-btn" onclick="sendMessage()">➤</button>
+      </div>
+      <div class="mb-lang-note">Supports English · हिंदी · Hinglish · Press Enter to send (Shift+Enter for newline)</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const REPORT_ID = {{ latest_report.id if latest_report else 'null' }};
+const HEALTH_SCORE = {{ health_score if health_score else 0 }};
+const chatEl   = document.getElementById('chat-messages');
+const inputEl  = document.getElementById('chat-input');
+const sendBtn  = document.getElementById('send-btn');
+let isTyping   = false;
+let msgCount   = 0;
+
+// ── Health score ring animation ──
+window.addEventListener('load', () => {
+  const ring = document.getElementById('health-ring');
+  if (ring && HEALTH_SCORE > 0) {
+    const circumference = 2 * Math.PI * 45;
+    const offset = circumference * (1 - HEALTH_SCORE / 100);
+    setTimeout(() => { ring.style.strokeDashoffset = offset; }, 300);
+  }
+});
+
+// ── Message rendering ──
+function formatBotText(text) {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+    .replace(/`(.*?)`/g, `<code style="background:rgba(99,179,237,.12);padding:1px 5px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:.8em">$1</code>`)
+    .replace(/(\*Note:.*)/g, '<div class="note-line">$1</div>');
+}
+
+function getTime() {
+  return new Date().toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+}
+
+function addMessage(text, role) {
+  // Remove empty state
+  const empty = document.querySelector('.empty-chat');
+  if (empty) empty.remove();
+
+  const row = document.createElement('div');
+  row.className = `msg-row ${role}`;
+  row.style.animationDelay = `${msgCount * 0.05}s`;
+  msgCount++;
+
+  const avatarEl = document.createElement('div');
+  avatarEl.className = `msg-avatar ${role}`;
+  avatarEl.textContent = role === 'bot' ? '🤖' : '👤';
+
+  const inner = document.createElement('div');
+
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  if (role === 'bot') {
+    bubble.innerHTML = formatBotText(text);
+  } else {
+    bubble.textContent = text;
+  }
+
+  const timeEl = document.createElement('div');
+  timeEl.className = 'msg-time';
+  timeEl.textContent = getTime();
+
+  inner.appendChild(bubble);
+  inner.appendChild(timeEl);
+
+  if (role === 'bot') {
+    row.appendChild(avatarEl);
+    row.appendChild(inner);
+  } else {
+    row.appendChild(inner);
+    row.appendChild(avatarEl);
+  }
+
+  chatEl.appendChild(row);
+  chatEl.scrollTo({ top: chatEl.scrollHeight, behavior: 'smooth' });
+  return row;
+}
+
+function showTyping() {
+  const row = document.createElement('div');
+  row.className = 'msg-row bot';
+  row.id = 'typing-indicator';
+
+  const avatar = document.createElement('div');
+  avatar.className = 'msg-avatar bot';
+  avatar.textContent = '🤖';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  bubble.innerHTML = `<div class="typing-bubble">
+    <div class="typing-dot"></div>
+    <div class="typing-dot"></div>
+    <div class="typing-dot"></div>
+  </div>`;
+
+  row.appendChild(avatar);
+  row.appendChild(bubble);
+  chatEl.appendChild(row);
+  chatEl.scrollTo({ top: chatEl.scrollHeight, behavior: 'smooth' });
+}
+
+function removeTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+// ── Send message ──
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text || isTyping) return;
+
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+  isTyping = true;
+  sendBtn.disabled = true;
+
+  addMessage(text, 'user');
+  showTyping();
+
+  try {
+    const payload = { message: text };
+    if (REPORT_ID) payload.report_id = REPORT_ID;
+
+    const res  = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    removeTyping();
+    addMessage(data.response || 'Sorry, I could not process that.', 'bot');
+  } catch (e) {
+    removeTyping();
+    addMessage('Connection error. Please try again in a moment.', 'bot');
+  }
+
+  isTyping = false;
+  sendBtn.disabled = false;
+  inputEl.focus();
+}
+
+function quickAsk(q) {
+  inputEl.value = q;
+  sendMessage();
+}
+
+function clearChat() {
+  chatEl.innerHTML = '';
+  msgCount = 0;
+  addMessage("Chat cleared! Ask me anything about your health. 😊", 'bot');
+}
+
+function handleKeydown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 130) + 'px';
+}
+
+// ── Initial greeting ──
+setTimeout(() => {
+  {% if health_score and health_score > 0 %}
+  addMessage(`Hello! 👋 I'm Chronexa MediBot.\n\nI can see your latest health report is loaded. Your **health score is {{ health_score | int }}/100** with **{{ risk_level }}** risk level.\n\nAsk me anything — what values mean, what to eat, or if something is concerning. I speak English, Hindi, and Hinglish! 🩺`, 'bot');
+  {% else %}
+  addMessage("Hello! 👋 I'm Chronexa MediBot.\n\nI'm ready to help you understand your health reports and answer medical questions.\n\nUpload a report first for personalized insights, or ask me anything about general health! 🩺", 'bot');
+  {% endif %}
+}, 400);
+</script>
+{% endblock %}

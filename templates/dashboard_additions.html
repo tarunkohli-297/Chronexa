@@ -1,0 +1,230 @@
+<!-- ═══════════════════════════════════════════════════════════════════════════
+  DASHBOARD ADDITIONS — Add these snippets to your dashboard templates
+  ═══════════════════════════════════════════════════════════════════════════ -->
+
+
+<!-- ────────────────────────────────────────────────────────────────────────
+  1. PATIENT DASHBOARD (patient_dashboard.html)
+
+  REPLACE the existing "AI Chatbot" card at the bottom with this block.
+  It adds both MediBot and HealthLens as featured cards.
+  ──────────────────────────────────────────────────────────────────────── -->
+
+<!-- ── AI Tools Row (replace old chatbot card) ── -->
+<div class="grid grid-2" style="margin-top:20px;gap:16px">
+
+  <!-- MediBot Card -->
+  <div class="card" style="background:linear-gradient(135deg, #0d1f35 0%, #0d1117 100%);border:1px solid rgba(99,179,237,0.2);position:relative;overflow:hidden">
+    <!-- Glow effect -->
+    <div style="position:absolute;top:-30px;right:-30px;width:120px;height:120px;background:radial-gradient(circle,rgba(99,179,237,0.12),transparent 70%);pointer-events:none"></div>
+
+    <div style="display:flex;align-items:flex-start;gap:14px">
+      <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#1a4a7a,#2d6da8);display:flex;align-items:center;justify-content:center;font-size:1.5rem;border:1px solid rgba(99,179,237,0.3);box-shadow:0 0 20px rgba(99,179,237,0.15);flex-shrink:0">🤖</div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:1rem;color:#e6edf3;margin-bottom:4px">MediBot AI Assistant</div>
+        <div style="font-size:.78rem;color:#8b949e;line-height:1.5;margin-bottom:12px">
+          Ask anything about your reports in <strong style="color:#63b3ed">English</strong>, <strong style="color:#63b3ed">Hindi</strong>, or <strong style="color:#63b3ed">Hinglish</strong>. Personalized answers powered by your actual lab data.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a href="{{ url_for('medibot_page') }}" class="btn btn-primary" style="font-size:.82rem;padding:7px 16px">
+            💬 Open MediBot
+          </a>
+          <span style="font-size:.72rem;color:#8b949e;align-self:center">• Llama 3.3 70B • Multilingual</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick ask buttons -->
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(99,179,237,0.1)">
+      <div style="font-size:.7rem;color:#8b949e;margin-bottom:8px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">Quick Questions</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a href="{{ url_for('medibot_page') }}" class="btn btn-ghost" style="font-size:.72rem;padding:4px 10px;border-radius:20px">🩸 Is my Hb normal?</a>
+        <a href="{{ url_for('medibot_page') }}" class="btn btn-ghost" style="font-size:.72rem;padding:4px 10px;border-radius:20px">💉 Diabetes risk?</a>
+        <a href="{{ url_for('medibot_page') }}" class="btn btn-ghost" style="font-size:.72rem;padding:4px 10px;border-radius:20px">🥗 Diet tips</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- HealthLens Card -->
+  <div class="card" style="background:linear-gradient(135deg, #0d1f1a 0%, #0d1117 100%);border:1px solid rgba(72,187,120,0.2);position:relative;overflow:hidden">
+    <!-- Glow -->
+    <div style="position:absolute;top:-30px;right:-30px;width:120px;height:120px;background:radial-gradient(circle,rgba(72,187,120,0.1),transparent 70%);pointer-events:none"></div>
+
+    <div style="display:flex;align-items:flex-start;gap:14px">
+      <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#1a3d2b,#276945);display:flex;align-items:center;justify-content:center;font-size:1.5rem;border:1px solid rgba(72,187,120,0.3);box-shadow:0 0 20px rgba(72,187,120,0.12);flex-shrink:0">📊</div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:1rem;color:#e6edf3;margin-bottom:4px">HealthLens Analytics</div>
+        <div style="font-size:.78rem;color:#8b949e;line-height:1.5;margin-bottom:12px">
+          Power BI-style dashboard with <strong style="color:#48bb78">trend charts</strong>, body system scores, radar analysis, and AI insights across all your reports.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a href="{{ url_for('healthlens_page') }}" class="btn" style="background:linear-gradient(135deg,#276945,#2f855a);color:#fff;border:none;font-size:.82rem;padding:7px 16px;border-radius:8px;font-weight:600;text-decoration:none;cursor:pointer">
+            📈 Open HealthLens
+          </a>
+          <span style="font-size:.72rem;color:#8b949e;align-self:center">• Multi-report • Chart.js</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mini KPI preview -->
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(72,187,120,0.1)">
+      <div style="font-size:.7rem;color:#8b949e;margin-bottom:8px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">Dashboard Preview</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        <div style="text-align:center;padding:8px;background:rgba(72,187,120,0.06);border-radius:8px;border:1px solid rgba(72,187,120,0.12)">
+          <div style="font-size:1rem;font-weight:700;color:{% if health_score and health_score >= 75 %}#48bb78{% elif health_score and health_score >= 50 %}#ed8936{% else %}#f56565{% endif %}">{{ health_score | int if health_score else '—' }}</div>
+          <div style="font-size:.65rem;color:#8b949e">Score</div>
+        </div>
+        <div style="text-align:center;padding:8px;background:rgba(99,179,237,0.06);border-radius:8px;border:1px solid rgba(99,179,237,0.12)">
+          <div style="font-size:1rem;font-weight:700;color:#63b3ed">{{ total_reports }}</div>
+          <div style="font-size:.65rem;color:#8b949e">Reports</div>
+        </div>
+        <div style="text-align:center;padding:8px;background:rgba(237,137,54,0.06);border-radius:8px;border:1px solid rgba(237,137,54,0.12)">
+          <div style="font-size:1rem;font-weight:700;color:#ed8936">{{ unread_alerts if unread_alerts else 0 }}</div>
+          <div style="font-size:.65rem;color:#8b949e">Alerts</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Mini inline chatbot (retained for convenience, now just a teaser) ── -->
+<div class="card" style="margin-top:16px">
+  <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+    <span>💬 Quick Ask MediBot</span>
+    <a href="{{ url_for('medibot_page') }}" class="btn btn-ghost btn-sm">Full Chat →</a>
+  </div>
+  <div style="font-size:.78rem;color:var(--text2);margin-bottom:10px">Quick question? Ask here or open full MediBot for a better experience.</div>
+  <div id="mini-chat-messages" style="max-height:160px;overflow-y:auto;margin-bottom:10px;display:flex;flex-direction:column;gap:6px"></div>
+  <div style="display:flex;gap:8px">
+    <input id="mini-chat-input" class="form-control"
+           placeholder="Ask about your health… (e.g. 'Is my Hemoglobin normal?')"
+           style="flex:1;font-size:.83rem"
+           onkeydown="if(event.key==='Enter')sendMiniChat()">
+    <button class="btn btn-primary" onclick="sendMiniChat()" style="white-space:nowrap">Send</button>
+  </div>
+  <div style="font-size:.68rem;color:var(--text2);margin-top:5px">⚠️ AI health insights only — not medical diagnosis.</div>
+</div>
+
+<script>
+/* ── Mini chat (dashboard inline) ── */
+const miniChatEl  = document.getElementById('mini-chat-messages');
+const miniInputEl = document.getElementById('mini-chat-input');
+
+function miniAddMsg(text, isUser) {
+  const d = document.createElement('div');
+  d.style.cssText = `display:flex;justify-content:${isUser?'flex-end':'flex-start'}`;
+  const b = document.createElement('div');
+  b.style.cssText = `max-width:82%;padding:7px 11px;border-radius:${isUser?'10px 10px 3px 10px':'10px 10px 10px 3px'};font-size:.8rem;line-height:1.5;background:${isUser?'#4f9cf9':'#1c2128'};color:${isUser?'#fff':'#e6edf3'};white-space:pre-wrap`;
+  b.innerHTML = text.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  d.appendChild(b); miniChatEl.appendChild(d);
+  miniChatEl.scrollTop = miniChatEl.scrollHeight;
+}
+
+async function sendMiniChat() {
+  const msg = miniInputEl.value.trim();
+  if (!msg) return;
+  miniInputEl.value = '';
+  miniAddMsg(msg, true);
+
+  const load = document.createElement('div');
+  load.id = 'mini-load';
+  load.style.cssText = 'display:flex;justify-content:flex-start';
+  load.innerHTML = '<div style="padding:7px 11px;border-radius:10px 10px 10px 3px;background:#1c2128;color:#8b949e;font-size:.8rem">...</div>';
+  miniChatEl.appendChild(load);
+
+  try {
+    const r = await fetch('/api/chat', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg})});
+    const d = await r.json();
+    document.getElementById('mini-load')?.remove();
+    miniAddMsg(d.response || 'Sorry, try again.', false);
+  } catch(e) {
+    document.getElementById('mini-load')?.remove();
+    miniAddMsg('Connection error.', false);
+  }
+}
+
+miniAddMsg("Hi! I'm MediBot 🤖 Ask me about your health.", false);
+</script>
+
+
+<!-- ════════════════════════════════════════════════════════════════════════
+  2. DOCTOR DASHBOARD (doctor_dashboard.html)
+
+  ADD this block AFTER the stats row (after the grid grid-3 KPI section),
+  BEFORE the profile-tabs div.
+  ════════════════════════════════════════════════════════════════════════ -->
+
+<!-- ── Doctor AI Tools Row ── -->
+<div class="grid grid-2" style="margin-bottom:20px;gap:16px">
+
+  <!-- HealthLens for Doctor -->
+  <div class="card" style="background:linear-gradient(135deg, #0d1f1a 0%, #0d1117 100%);border:1px solid rgba(72,187,120,0.2);position:relative;overflow:hidden">
+    <div style="position:absolute;top:-20px;right:-20px;width:100px;height:100px;background:radial-gradient(circle,rgba(72,187,120,0.1),transparent 70%);pointer-events:none"></div>
+    <div style="display:flex;align-items:flex-start;gap:14px">
+      <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#1a3d2b,#276945);display:flex;align-items:center;justify-content:center;font-size:1.3rem;border:1px solid rgba(72,187,120,0.3);flex-shrink:0">📊</div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:.95rem;color:#e6edf3;margin-bottom:4px">HealthLens Analytics</div>
+        <div style="font-size:.76rem;color:#8b949e;line-height:1.5;margin-bottom:10px">
+          Analyze any patient's health data — trends, body systems, radar scores, conditions, and full biomarker history.
+        </div>
+        {% if assigned_patients %}
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <select id="hl-patient-select" class="form-control" style="font-size:.78rem;padding:5px 10px;width:auto;background:#1c2128;color:#e6edf3;border:1px solid rgba(72,187,120,0.2)">
+            {% for p in assigned_patients %}
+            <option value="{{ p.id }}">{{ p.username }}</option>
+            {% endfor %}
+          </select>
+          <button onclick="openHLForPatient()" class="btn" style="background:linear-gradient(135deg,#276945,#2f855a);color:#fff;border:none;font-size:.78rem;padding:6px 14px;border-radius:8px;font-weight:600;cursor:pointer;white-space:nowrap">
+            📈 Open HealthLens
+          </button>
+        </div>
+        {% else %}
+        <a href="{{ url_for('doctor_healthlens') }}" class="btn" style="background:linear-gradient(135deg,#276945,#2f855a);color:#fff;border:none;font-size:.78rem;padding:6px 14px;border-radius:8px;font-weight:600;text-decoration:none;display:inline-block">
+          📈 Open HealthLens
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- MediBot for Doctor -->
+  <div class="card" style="background:linear-gradient(135deg, #0d1f35 0%, #0d1117 100%);border:1px solid rgba(99,179,237,0.2);position:relative;overflow:hidden">
+    <div style="position:absolute;top:-20px;right:-20px;width:100px;height:100px;background:radial-gradient(circle,rgba(99,179,237,0.1),transparent 70%);pointer-events:none"></div>
+    <div style="display:flex;align-items:flex-start;gap:14px">
+      <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#1a4a7a,#2d6da8);display:flex;align-items:center;justify-content:center;font-size:1.3rem;border:1px solid rgba(99,179,237,0.3);flex-shrink:0">🤖</div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:.95rem;color:#e6edf3;margin-bottom:4px">MediBot — Patient Chat</div>
+        <div style="font-size:.76rem;color:#8b949e;line-height:1.5;margin-bottom:10px">
+          Open MediBot loaded with a patient's full lab context. Ask clinical questions or let patient interact with their own report AI.
+        </div>
+        {% if assigned_patients %}
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <select id="mb-patient-select" class="form-control" style="font-size:.78rem;padding:5px 10px;width:auto;background:#1c2128;color:#e6edf3;border:1px solid rgba(99,179,237,0.2)">
+            {% for p in assigned_patients %}
+            <option value="{{ p.id }}">{{ p.username }}</option>
+            {% endfor %}
+          </select>
+          <button onclick="openMBForPatient()" class="btn btn-primary" style="font-size:.78rem;padding:6px 14px;white-space:nowrap">
+            💬 Open MediBot
+          </button>
+        </div>
+        {% else %}
+        <div style="font-size:.76rem;color:#8b949e;font-style:italic">No assigned patients yet. Ask admin to assign patients to your account.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function openHLForPatient() {
+  const pid = document.getElementById('hl-patient-select')?.value;
+  if (pid) window.location.href = `/doctor/healthlens?patient_id=${pid}`;
+}
+function openMBForPatient() {
+  const pid = document.getElementById('mb-patient-select')?.value;
+  if (pid) window.location.href = `/doctor/medibot/${pid}`;
+}
+</script>
